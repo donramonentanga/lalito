@@ -8,7 +8,7 @@ Dos modos independientes:
   columnas completas.
 - **Ritmo**: Tuanis avanza solo al compás de la música por la selva. Tocar la
   pantalla = saltar (mantener presionado = saltar seguido). Al chocar, se
-  reinicia desde el inicio y suma un intento.
+  reinicia desde el inicio y suma un intento. El protagonista es un abuelo campesino.
 
 Ing. Mauricio Araya · mauricioarro@gmail.com
 
@@ -54,7 +54,7 @@ decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 | `scripts/rhythm_sim.gd` | Física de Ritmo (sin gráficos) |
 | `scripts/rhythm_level.gd` | Nivel "Selva Tuanis" en texto |
 | `scripts/rhythm_mode.gd` | Escena 3D de Ritmo, música y reinicios |
-| `scripts/tuanis.gd` | Personaje Tuanis |
+| `scripts/abuelo.gd` | Personaje: el abuelo campesino (menú y Ritmo) |
 | `scripts/hud.gd` | Marcador, pausa y pantalla final |
 | `scripts/mk.gd` | Ayudantes para mallas, escenarios e interfaz |
 | `scripts/synth.gd` | Música y sonidos generados por código |

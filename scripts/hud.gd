@@ -44,10 +44,10 @@ func _ready() -> void:
 	score_label = Mk.label("0", 56)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	texts.add_child(score_label)
-	info_label = Mk.label("", 30, Color(0.85, 0.7, 1.0), 8)
+	info_label = Mk.label("", 30, Color(1.0, 0.85, 0.3), 8)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	texts.add_child(info_label)
-	pause_btn = Mk.button("II", Color(0.22, 0.1, 0.42, 0.85), 40, Vector2(96, 96))
+	pause_btn = Mk.button("II", Color(0.05, 0.16, 0.5, 0.85), 40, Vector2(96, 96))
 	pause_btn.pressed.connect(toggle_pause)
 	bar.add_child(pause_btn)
 
@@ -65,7 +65,7 @@ func _ready() -> void:
 	bg.bg_color = Color(0, 0, 0, 0.35)
 	bg.set_corner_radius_all(9)
 	var fg := StyleBoxFlat.new()
-	fg.bg_color = Color(0.8, 0.55, 1.0)
+	fg.bg_color = Color(1.0, 0.8, 0.15)
 	fg.set_corner_radius_all(9)
 	progress.add_theme_stylebox_override("background", bg)
 	progress.add_theme_stylebox_override("fill", fg)
@@ -87,10 +87,10 @@ func _ready() -> void:
 	_pause_layer = _make_panel_layer(root)
 	var pbox := _panel_box(_pause_layer)
 	pbox.add_child(Mk.label("Pausa", 64))
-	var cont := Mk.button("Continuar", Color(0.55, 0.3, 0.95))
+	var cont := Mk.button("Continuar", Color(0.28, 0.72, 0.3))
 	cont.pressed.connect(toggle_pause)
 	pbox.add_child(cont)
-	var menu1 := Mk.button("Menú", Color(0.86, 0.28, 0.78))
+	var menu1 := Mk.button("Menú", Color(0.28, 0.42, 0.95))
 	menu1.pressed.connect(_go_menu)
 	pbox.add_child(menu1)
 
@@ -99,16 +99,16 @@ func _ready() -> void:
 	var obox := _panel_box(_over_layer)
 	_over_title = Mk.label("Fin del juego", 60)
 	obox.add_child(_over_title)
-	_over_score = Mk.label("", 46, Color(0.9, 0.75, 1.0))
+	_over_score = Mk.label("", 46, Color(1.0, 0.85, 0.3))
 	obox.add_child(_over_score)
 	_over_record = Mk.label("", 34, Color(0.75, 0.95, 1.0), 8)
 	obox.add_child(_over_record)
-	var again := Mk.button("Jugar otra vez", Color(0.55, 0.3, 0.95))
+	var again := Mk.button("Jugar otra vez", Color(0.28, 0.72, 0.3))
 	again.pressed.connect(func():
 		get_tree().paused = false
 		restart_requested.emit())
 	obox.add_child(again)
-	var menu2 := Mk.button("Menú", Color(0.86, 0.28, 0.78))
+	var menu2 := Mk.button("Menú", Color(0.28, 0.42, 0.95))
 	menu2.pressed.connect(_go_menu)
 	obox.add_child(menu2)
 
@@ -119,7 +119,7 @@ func _make_panel_layer(root: Control) -> CenterContainer:
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.02, 0.1, 0.55)
+	dim.color = Color(0.01, 0.03, 0.12, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(dim)
@@ -132,10 +132,10 @@ func _make_panel_layer(root: Control) -> CenterContainer:
 func _panel_box(layer_node: CenterContainer) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.03, 0.22, 0.95)
+	sb.bg_color = Color(0.02, 0.08, 0.3, 0.95)
 	sb.set_corner_radius_all(36)
 	sb.set_content_margin_all(40)
-	sb.border_color = Color(0.75, 0.5, 1.0, 0.7)
+	sb.border_color = Color(0.5, 0.85, 1.0, 0.8)
 	sb.set_border_width_all(4)
 	panel.add_theme_stylebox_override("panel", sb)
 	layer_node.add_child(panel)
