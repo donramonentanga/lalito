@@ -8,6 +8,8 @@ const Jungle = preload("res://scripts/jungle.gd")
 var _tuanis
 var _time := 0.0
 var _sound_btn: Button
+var _bg_cam: Camera3D
+var _gap: Control
 
 
 func _ready() -> void:
@@ -40,6 +42,7 @@ func _ready() -> void:
 
 	# Espacio libre: ahí se ve Lalito, que está en el paisaje del fondo
 	var gap := Control.new()
+	_gap = gap
 	gap.custom_minimum_size = Vector2(0, 330)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(gap)
@@ -111,6 +114,7 @@ func _build_landscape(sv: SubViewport) -> void:
 	sv.add_child(cam)
 	cam.position = Vector3(0, 1.2, 7.5)
 	cam.look_at_from_position(cam.position, Vector3(0, -2.6, 0))
+	_bg_cam = cam
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -172,6 +176,19 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _tuanis != null:
 		_tuanis.rotation.y = sin(_time * 0.8) * 0.35
+		_center_lalito()
+
+
+## Mueve la cámara del fondo para que Lalito quede justo en el espacio libre
+## entre el título y los botones, en cualquier tamaño de pantalla.
+func _center_lalito() -> void:
+	if _bg_cam == null or _gap == null or not _gap.is_inside_tree():
+		return
+	var target := _gap.get_global_rect().get_center().y
+	var p := _bg_cam.unproject_position(_tuanis.global_position + Vector3(0, 1.15, 0))
+	var err := p.y - target
+	if absf(err) > 1.0:
+		_bg_cam.v_offset -= err * 0.002
 
 
 func _notification(what: int) -> void:
