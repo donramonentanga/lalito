@@ -10,6 +10,7 @@ const Level = preload("res://scripts/rhythm_level.gd")
 const Tuanis = preload("res://scripts/abuelo.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Neon = preload("res://scripts/neon.gd")
+const Jungle = preload("res://scripts/jungle.gd")
 
 const DT := 1.0 / 120.0
 const BEAT := 60.0 / Synth.BPM
@@ -34,8 +35,6 @@ var attempt := 0
 var elapsed := 0.0
 var state := "loading"     # loading, playing, crashed, won
 var best_this_session := 0
-var neon_sun: MeshInstance3D
-var grid_floor: MeshInstance3D
 
 
 func _ready() -> void:
@@ -72,23 +71,15 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ Escena
 
 func _build_scene() -> void:
-	var env := Mk.world(self, Color(0.02, 0.06, 0.28), Color(0.16, 0.45, 1.0), Color(0.02, 0.05, 0.2), Vector3(-35, -60, 0))
+	# Día soleado en la selva: cielo celeste, luz cálida y un poco de neblina azul
+	var env := Mk.world(self, Color(0.22, 0.52, 0.95), Color(0.75, 0.9, 1.0), Color(0.45, 0.62, 0.35), Vector3(-40, -50, 0))
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.1, 0.3, 0.8)
-	env.fog_density = 0.007
-	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.0
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	# Sol de neón al fondo y cuadrícula luminosa bajo el camino
-	neon_sun = Neon.glow_disc(16.0, Color(0.45, 0.85, 1.0))
-	neon_sun.rotation.x = PI * 0.5
-	neon_sun.position = Vector3(0, 7.0, -50)
-	add_child(neon_sun)
-	grid_floor = Neon.grid_floor(240.0, 120.0, Neon.BLUE_BG, Neon.BLUE_LINE)
-	grid_floor.position = Vector3(0, -2.5, -20)
-	add_child(grid_floor)
+	env.fog_light_color = Color(0.62, 0.78, 0.92)
+	env.fog_density = 0.003
+	env.fog_sky_affect = 0.0
+	env.ambient_light_color = Color(0.7, 0.8, 0.95)
+	env.ambient_light_energy = 0.3
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 
 	camera = Camera3D.new()
 	add_child(camera)
@@ -100,9 +91,9 @@ func _build_scene() -> void:
 	spike_mat.emission_enabled = true
 	spike_mat.emission = Color(0.7, 0.08, 0.05)
 	beat_mat = StandardMaterial3D.new()
-	beat_mat.albedo_color = Color(0.55, 0.88, 1.0)
+	beat_mat.albedo_color = Color(0.85, 1.0, 0.7)
 	beat_mat.emission_enabled = true
-	beat_mat.emission = Color(0.55, 0.88, 1.0)
+	beat_mat.emission = Color(0.8, 1.0, 0.6)
 
 	var n := sim.length
 	# Suelo por tramos (los huecos quedan vacíos)
@@ -150,20 +141,56 @@ func _build_scene() -> void:
 					s.position = Vector3(col + 0.5, lv + 0.4, dz)
 					s.rotation.y = PI * 0.25
 					add_child(s)
-	# Fondo: selva y montañas
+	# Fondo: selva con árboles de varios verdes, río, cascadas, montañas y nubes
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var x := -15.0
 	while x < n + 40:
-		add_child(_neon_tree(Vector3(x, -0.5, rng.randf_range(-5.5, -9.0)), rng.randf_range(0.9, 1.6)))
-		x += rng.randf_range(2.5, 5.0)
+		var z := rng.randf_range(-6.5, -11.0)
+		var pick := rng.randi_range(0, 4)
+		if pick <= 1:
+			add_child(Jungle.round_tree(Vector3(x, -0.4, z), rng))
+		elif pick == 2:
+			add_child(Jungle.flat_tree(Vector3(x, -0.4, z), rng))
+		else:
+			add_child(Mk.palm(Vector3(x, -0.4, z), rng.randf_range(3.2, 4.6), rng.randf_range(-0.2, 0.2)))
+		x += rng.randf_range(2.2, 4.0)
+	# Orilla: arbustos, flores y piedras detrás del camino
+	x = -15.0
+	while x < n + 40:
+		var k := rng.randi_range(0, 5)
+		var z2 := rng.randf_range(-2.2, -3.0)
+		if k <= 2:
+			add_child(Jungle.bush(Vector3(x, -0.3, z2), rng))
+		elif k <= 4:
+			add_child(Jungle.flower(Vector3(x, -0.2, z2 + 0.3), rng))
+		else:
+			add_child(Jungle.rock(Vector3(x, -0.2, z2), rng))
+		x += rng.randf_range(1.2, 2.6)
+	# Pasto entre el camino y el río
+	add_child(Mk.box(Vector3(n + 80, 0.3, 3.0), Color(0.28, 0.58, 0.2), Vector3(n * 0.5, -0.45, -3.0)))
+	# Río
+	add_child(Mk.box(Vector3(n + 80, 0.1, 3.5), Color(0.3, 0.7, 0.9), Vector3(n * 0.5, -0.55, -6.0)))
+	# Pasto del fondo
+	add_child(Mk.box(Vector3(n + 120, 0.3, 30), Color(0.3, 0.6, 0.26), Vector3(n * 0.5, -0.55, -22.0)))
+	# Cascadas
+	x = 30.0
+	while x < n + 20:
+		add_child(Jungle.waterfall(Vector3(x, -0.4, -16.0), rng.randf_range(6.0, 9.0)))
+		x += rng.randf_range(60.0, 90.0)
+	# Montañas (dos filas, la de atrás más clara)
+	x = -30.0
+	while x < n + 60:
+		add_child(Jungle.mountain(Vector3(x, -0.5, rng.randf_range(-38, -45)), rng.randf_range(10, 16), 0.2))
+		add_child(Jungle.mountain(Vector3(x + 9, -0.5, rng.randf_range(-55, -65)), rng.randf_range(16, 24), 0.6))
+		x += rng.randf_range(14, 22)
+	# Nubes
 	x = -20.0
 	while x < n + 60:
-		var hill := Mk.sphere(rng.randf_range(7, 12), Color(0.04, 0.12, 0.4), Vector3(x, -3.0, rng.randf_range(-28, -36)), 1.0)
-		add_child(hill)
-		x += rng.randf_range(9, 15)
-	# Fondo del abismo
-	add_child(Mk.box(Vector3(n + 120, 0.2, 20), Color(0.01, 0.03, 0.14), Vector3(n * 0.5, -7.0, -4)))
+		add_child(Jungle.cloud(Vector3(x, rng.randf_range(10, 15), rng.randf_range(-30, -40)), rng))
+		x += rng.randf_range(12, 22)
+	# Fondo del abismo: agua profunda
+	add_child(Mk.box(Vector3(n + 120, 0.2, 6), Color(0.15, 0.45, 0.7), Vector3(n * 0.5, -5.0, 0)))
 	# Meta
 	var gx := n + 0.5
 	for dz in [-1.4, 1.4]:
@@ -191,7 +218,8 @@ func _build_scene() -> void:
 	# Luz de frente para que el abuelo se vea bien
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-25, 15, 0)
-	fill.light_energy = 0.7
+	fill.light_energy = 0.2
+	fill.shadow_enabled = false
 	add_child(fill)
 	trail = CPUParticles3D.new()
 	trail.amount = 40
@@ -215,25 +243,11 @@ func _build_scene() -> void:
 func _add_floor(a: int, b: int) -> void:
 	var length := float(b - a)
 	var cx := a + length * 0.5
-	add_child(Mk.box(Vector3(length, 1.0, 3.0), Color(0.02, 0.06, 0.26), Vector3(cx, -0.5, 0)))
-	add_child(Mk.box(Vector3(length, 0.14, 3.06), Color(0.1, 0.26, 0.72), Vector3(cx, -0.05, 0)))
-	var edge := Neon.light_box(Vector3(length, 0.07, 0.07), Color(0.8, 1.4, 1.8))
-	edge.position = Vector3(cx, 0.03, 1.55)
-	add_child(edge)
-
-
-## Árbol oscuro con punta brillante (silueta de neón).
-func _neon_tree(pos: Vector3, scale_f: float) -> Node3D:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = Vector3.ONE * scale_f
-	root.add_child(Mk.cylinder(0.15, 0.25, 2.0, Color(0.02, 0.05, 0.18), Vector3(0, 1.0, 0)))
-	root.add_child(Mk.cylinder(0.0, 1.3, 2.4, Color(0.04, 0.12, 0.38), Vector3(0, 2.7, 0)))
-	root.add_child(Mk.cylinder(0.0, 1.0, 1.9, Color(0.06, 0.18, 0.5), Vector3(0, 3.6, 0)))
-	var tip := Neon.light_box(Vector3(0.14, 0.14, 0.14), Color(0.8, 1.5, 1.9))
-	tip.position = Vector3(0, 4.6, 0)
-	root.add_child(tip)
-	return root
+	# Barranco de tierra con pasto encima (como en las ilustraciones de selva)
+	add_child(Mk.box(Vector3(length, 3.0, 3.0), Color(0.58, 0.4, 0.24), Vector3(cx, -1.5, 0)))
+	add_child(Mk.box(Vector3(length, 0.6, 3.04), Color(0.46, 0.3, 0.18), Vector3(cx, -2.2, 0)))
+	add_child(Mk.box(Vector3(length, 0.18, 3.08), Color(0.3, 0.62, 0.2), Vector3(cx, -0.06, 0)))
+	add_child(Mk.box(Vector3(length, 0.12, 0.1), Color(0.55, 0.88, 0.38), Vector3(cx, -0.16, 1.57)))
 
 
 func _build_audio() -> void:
@@ -333,8 +347,7 @@ func _sync_visuals(delta: float) -> void:
 	tuanis.roll(Sim.SPEED * delta / BALL_R * 1.4, true)
 	trail.position = tuanis.position + Vector3(-0.55, 0.2, -0.3)
 	camera.position = Vector3(sim.x + 4.5, 3.4, 12.0)
-	neon_sun.position.x = sim.x + 8.0
-	grid_floor.position.x = snappedf(sim.x, 2.0)
+
 
 
 func _crash() -> void:
