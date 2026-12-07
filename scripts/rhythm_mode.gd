@@ -11,6 +11,7 @@ const Tuanis = preload("res://scripts/abuelo.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Neon = preload("res://scripts/neon.gd")
 const Jungle = preload("res://scripts/jungle.gd")
+const Critters = preload("res://scripts/critters.gd")
 
 const DT := 1.0 / 120.0
 const BEAT := 60.0 / Synth.BPM
@@ -189,6 +190,22 @@ func _build_scene() -> void:
 	while x < n + 60:
 		add_child(Jungle.cloud(Vector3(x, rng.randf_range(10, 15), rng.randf_range(-30, -40)), rng))
 		x += rng.randf_range(12, 22)
+	# Pájaros que cruzan el cielo a lo largo del nivel
+	for i in 10:
+		var bird := Critters.Bird.new(Color(0.15, 0.15, 0.22), 1.4)
+		bird.base_y = rng.randf_range(6.0, 9.0)
+		bird.speed = rng.randf_range(1.5, 3.0)
+		bird.x_min = -20.0
+		bird.x_max = n + 40.0
+		bird.position = Vector3(rng.randf_range(-10.0, n), bird.base_y, rng.randf_range(-12.0, -20.0))
+		add_child(bird)
+	# Mariposas sobre las flores de la orilla
+	for i in 12:
+		var bf := Critters.Butterfly.new(Jungle.FLOWERS[i % Jungle.FLOWERS.size()])
+		bf.scale = Vector3.ONE * 1.5
+		bf.center = Vector3(rng.randf_range(0.0, n), 1.2, -2.6)
+		bf.radius = 1.0
+		add_child(bf)
 	# Fondo del abismo: agua profunda
 	add_child(Mk.box(Vector3(n + 120, 0.2, 6), Color(0.15, 0.45, 0.7), Vector3(n * 0.5, -5.0, 0)))
 	# Meta

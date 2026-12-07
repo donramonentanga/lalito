@@ -4,12 +4,14 @@ extends Control
 const Mk = preload("res://scripts/mk.gd")
 const Abuelo = preload("res://scripts/abuelo.gd")
 const Jungle = preload("res://scripts/jungle.gd")
+const Critters = preload("res://scripts/critters.gd")
 
 var _tuanis
 var _time := 0.0
 var _sound_btn: Button
 var _bg_cam: Camera3D
 var _gap: Control
+var _clouds: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -142,13 +144,33 @@ func _build_landscape(sv: SubViewport) -> void:
 		sv.add_child(Jungle.flower(Vector3(x, floor_y, rng.randf_range(0.2, 1.4)), rng))
 	sv.add_child(Jungle.rock(Vector3(2.6, floor_y + 0.1, 1.8), rng))
 	# Cascada, montañas y nubes
-	sv.add_child(Jungle.waterfall(Vector3(-2.5, floor_y, -20), 9.0))
+	sv.add_child(Jungle.waterfall(Vector3(-5.0, floor_y, -16), 7.0))
 	for i in 7:
 		var x := -30.0 + i * 10.0
 		sv.add_child(Jungle.mountain(Vector3(x, floor_y, rng.randf_range(-40, -46)), rng.randf_range(12, 18), 0.2))
 		sv.add_child(Jungle.mountain(Vector3(x + 5, floor_y, rng.randf_range(-58, -66)), rng.randf_range(18, 26), 0.6))
+	for i in 5:
+		var cl := Jungle.cloud(Vector3(-24.0 + i * 11.0, rng.randf_range(9, 13), rng.randf_range(-30, -36)), rng)
+		sv.add_child(cl)
+		_clouds.append(cl)
+	# Bandada de pájaros cruzando el cielo
 	for i in 4:
-		sv.add_child(Jungle.cloud(Vector3(-14.0 + i * 9.0, rng.randf_range(9, 13), rng.randf_range(-30, -36)), rng))
+		var bird := Critters.Bird.new(Color(0.15, 0.15, 0.22), 1.6)
+		bird.base_y = 4.6 + (i % 2) * 0.6
+		bird.position = Vector3(-18.0 + i * 1.4, bird.base_y, -18.0 - i * 0.8)
+		bird.speed = 2.2
+		bird.x_min = -22.0
+		bird.x_max = 22.0
+		sv.add_child(bird)
+	# Mariposas de colores cerca de las flores
+	var colors := [Color(1.0, 0.6, 0.1), Color(0.3, 0.6, 1.0), Color(1.0, 0.85, 0.2), Color(0.9, 0.3, 0.7)]
+	var spots := [Vector3(-2.4, floor_y + 0.9, 0.6), Vector3(2.5, floor_y + 1.0, 0.8), Vector3(-1.2, floor_y + 1.4, -1.5), Vector3(1.4, floor_y + 1.6, -2.0)]
+	for i in 4:
+		var bf := Critters.Butterfly.new(colors[i])
+		bf.scale = Vector3.ONE * 2.3
+		bf.center = spots[i]
+		bf.radius = 0.8
+		sv.add_child(bf)
 
 	# Lalito, con un bloque y una púa como pistas de los dos modos
 	_tuanis = Abuelo.new()
@@ -177,6 +199,10 @@ func _process(delta: float) -> void:
 	if _tuanis != null:
 		_tuanis.rotation.y = sin(_time * 0.8) * 0.35
 		_center_lalito()
+	for cl in _clouds:
+		cl.position.x += delta * 0.6
+		if cl.position.x > 32.0:
+			cl.position.x = -32.0
 
 
 ## Mueve la cámara del fondo para que Lalito quede justo en el espacio libre

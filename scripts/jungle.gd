@@ -104,4 +104,39 @@ static func waterfall(pos: Vector3, height: float) -> Node3D:
 	root.add_child(Mk.box(Vector3(0.5, height * 0.9, 0.22), Color(0.5, 0.78, 0.96), Vector3(0.15, height * 0.45, 0.02)))
 	var pool := Mk.cylinder(1.6, 1.6, 0.1, Color(0.35, 0.72, 0.9), Vector3(0, 0.05, 0.8))
 	root.add_child(pool)
+	# Agua que cae (chorritos blancos) y salpicaduras abajo
+	var fall := CPUParticles3D.new()
+	fall.amount = 36
+	fall.lifetime = 0.9
+	fall.position = Vector3(0, height, 0.15)
+	fall.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fall.emission_box_extents = Vector3(0.45, 0.05, 0.05)
+	fall.direction = Vector3(0, -1, 0)
+	fall.spread = 2.0
+	fall.initial_velocity_min = 1.0
+	fall.initial_velocity_max = 2.0
+	fall.gravity = Vector3(0, -9.0, 0)
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.07, 0.35, 0.04)
+	drop.material = Mk.mat(Color(0.95, 0.98, 1.0), 0.3)
+	fall.mesh = drop
+	root.add_child(fall)
+	var splash := CPUParticles3D.new()
+	splash.amount = 24
+	splash.lifetime = 0.6
+	splash.position = Vector3(0, 0.15, 0.5)
+	splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	splash.emission_box_extents = Vector3(0.5, 0.05, 0.2)
+	splash.direction = Vector3(0, 1, 0.3)
+	splash.spread = 35.0
+	splash.initial_velocity_min = 1.0
+	splash.initial_velocity_max = 2.2
+	splash.gravity = Vector3(0, -6.0, 0)
+	splash.scale_amount_min = 0.5
+	var bubble := SphereMesh.new()
+	bubble.radius = 0.08
+	bubble.height = 0.16
+	bubble.material = Mk.mat(Color(1, 1, 1), 0.3)
+	splash.mesh = bubble
+	root.add_child(splash)
 	return root
