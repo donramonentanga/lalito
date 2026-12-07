@@ -16,6 +16,7 @@ const TRAY_X := [-3.0, 0.0, 3.0]
 const TRAY_SCALE := 0.6
 const DRAG_Y := 1.0
 const DRAG_OFFSET := Vector3(0, 0, -2.2)   # la pieza va por encima del dedo
+const TAP_SLOP := 18.0                      # píxeles: menos que esto es un toque (girar)
 const COLORS := [
 	Color(0.96, 0.33, 0.33), Color(1.0, 0.6, 0.2), Color(1.0, 0.85, 0.25),
 	Color(0.4, 0.82, 0.35), Color(0.25, 0.8, 0.9), Color(0.33, 0.5, 0.98),
@@ -32,12 +33,15 @@ var pieces: Array = [null, null, null]       # formas en la bandeja
 var piece_colors: Array = [0, 0, 0]
 var piece_nodes: Array = [null, null, null]
 var drag_idx := -1
+var press_pos := Vector2.ZERO
+var moved := false
 var ghost_nodes: Array[MeshInstance3D] = []
 var ghost_cell = null                # Vector2i o null
 var highlighted: Array[Vector2i] = []
 var game_over := false
 
 var sfx_pick: AudioStreamPlayer
+var sfx_rotate: AudioStreamPlayer
 var sfx_place: AudioStreamPlayer
 var sfx_clear: AudioStreamPlayer
 var sfx_over: AudioStreamPlayer
@@ -55,8 +59,8 @@ func _ready() -> void:
 	hud.menu_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	_update_hud()
 	_refill_tray()
-	hud.set_message("Arrastra las piezas al tablero")
-	get_tree().create_timer(2.2).timeout.connect(func(): if is_instance_valid(hud): hud.set_message(""))
+	hud.set_message("Toca una pieza para girarla y arrástrala al tablero")
+	get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(hud): hud.set_message(""))
 
 
 func _notification(what: int) -> void:
@@ -113,6 +117,7 @@ func _build_scene() -> void:
 
 func _build_audio() -> void:
 	sfx_pick = _player(Synth.tone(500, 700, 0.06, "tri", 0.35))
+	sfx_rotate = _player(Synth.tone(700, 900, 0.05, "sine", 0.3))
 	sfx_place = _player(Synth.tone(240, 150, 0.1, "square", 0.3))
 	sfx_clear = _player(Synth.chime([659.25, 783.99, 987.77, 1318.5], 0.06, 0.5))
 	sfx_over = _player(Synth.chime([523.25, 440.0, 349.23, 261.63], 0.14, 0.5))
@@ -163,6 +168,23 @@ func _refill_tray() -> void:
 		piece_nodes[i] = node
 
 
+## Un toque gira la pieza 90° en el sentido del reloj.
+func _rotate_piece(i: int) -> void:
+	if pieces[i] == null:
+		return
+	pieces[i] = Logic.rotate_shape(pieces[i])
+	(piece_nodes[i] as Node3D).queue_free()
+	var node := _make_piece_node(pieces[i], COLORS[piece_colors[i]])
+	add_child(node)
+	node.scale = Vector3.ONE * TRAY_SCALE
+	node.position = _tray_pos(i)
+	node.rotation.y = PI * 0.5
+	var tw := node.create_tween()
+	tw.tween_property(node, "rotation:y", 0.0, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	piece_nodes[i] = node
+	sfx_rotate.play()
+
+
 func _tray_pos(i: int) -> Vector3:
 	return Vector3(TRAY_X[i], 0.2, TRAY_Z)
 
@@ -204,15 +226,20 @@ func _try_pick(pos: Vector2) -> void:
 	if best == -1:
 		return
 	drag_idx = best
-	sfx_pick.play()
-	var node: Node3D = piece_nodes[best]
-	var tw := node.create_tween()
-	tw.tween_property(node, "scale", Vector3.ONE, 0.08)
-	_move_drag(pos)
+	press_pos = pos
+	moved = false
 
 
+## Si el dedo se mueve más de unos píxeles, el toque se vuelve arrastre.
 func _move_drag(pos: Vector2) -> void:
 	var node: Node3D = piece_nodes[drag_idx]
+	if not moved:
+		if (pos - press_pos).length() < TAP_SLOP:
+			return
+		moved = true
+		sfx_pick.play()
+		var tw := node.create_tween()
+		tw.tween_property(node, "scale", Vector3.ONE, 0.08)
 	var p := _screen_to_plane(pos, DRAG_Y) + DRAG_OFFSET
 	p.y = DRAG_Y
 	node.position = p
@@ -262,6 +289,9 @@ func _drop() -> void:
 		return
 	var i := drag_idx
 	drag_idx = -1
+	if not moved:
+		_rotate_piece(i)
+		return
 	var node: Node3D = piece_nodes[i]
 	if ghost_cell == null:
 		var tw := node.create_tween()

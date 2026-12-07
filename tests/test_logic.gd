@@ -53,6 +53,25 @@ func test_blocks() -> void:
 				L.grid[r * 8 + c] = 0
 	check(L.is_game_over([[Vector2i(0, 0), Vector2i(1, 0)], null, null]), "sin espacio para un dominó en tablero ajedrezado")
 	check(not L.is_game_over([[Vector2i(0, 0)]]), "una pieza de 1 sí cabe")
+	# Girar piezas
+	var dom_h: Array = [Vector2i(0, 0), Vector2i(1, 0)]
+	var rot: Array = Logic.rotate_shape(dom_h)
+	check(Logic.shape_size(rot) == Vector2i(1, 2), "un dominó horizontal girado queda vertical")
+	var ele: Array = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)]
+	var r4: Array = ele
+	for k in 4:
+		r4 = Logic.rotate_shape(r4)
+	r4.sort()
+	var ele_sorted := ele.duplicate()
+	ele_sorted.sort()
+	check(r4 == ele_sorted, "4 giros devuelven la forma original")
+	# Solo cabe girada: tablero lleno salvo una columna vertical de 2 celdas
+	L.reset()
+	L.grid.fill(0)
+	L.grid[0 * 8 + 3] = -1
+	L.grid[1 * 8 + 3] = -1
+	check(not L.fits_anywhere(dom_h), "el dominó horizontal no cabe sin girar")
+	check(not L.is_game_over([dom_h]), "no es fin del juego si cabe girándola")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	L.reset()

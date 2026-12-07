@@ -18,6 +18,12 @@ func _run() -> void:
 		await process_frame
 	# Arrastre simulado: tomar la pieza 1 de la bandeja y soltarla en el centro
 	var cam: Camera3D = blocks.camera
+	# Toque corto = girar
+	var antes: Array = blocks.pieces[0]
+	blocks._try_pick(cam.unproject_position(blocks._tray_pos(0)))
+	blocks._drop()
+	var girada: bool = blocks.pieces[0] == blocks.Logic.rotate_shape(antes)
+	print("  toque gira la pieza: %s" % girada)
 	blocks._try_pick(cam.unproject_position(blocks._tray_pos(1)))
 	var picked: bool = blocks.drag_idx == 1
 	var first: Array = blocks.pieces[1]
@@ -42,6 +48,12 @@ func _run() -> void:
 						placed = true
 			if placed:
 				break
+		if not placed:
+			# Ninguna cabe tal como está: girar la primera que quepa girada
+			for i in 3:
+				if blocks.pieces[i] != null and blocks.logic.fits_any_rotation(blocks.pieces[i]):
+					blocks._rotate_piece(i)
+					break
 		moves += 1
 		for k in 3:
 			await process_frame

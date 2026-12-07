@@ -92,6 +92,25 @@ func can_place(shape: Array, c: int, r: int) -> bool:
 	return true
 
 
+## Gira la forma 90° en el sentido del reloj (columna a la derecha, fila hacia abajo).
+static func rotate_shape(shape: Array) -> Array:
+	var h := shape_size(shape).y
+	var out := []
+	for p: Vector2i in shape:
+		out.append(Vector2i(h - 1 - p.y, p.x))
+	return out
+
+
+## true si la pieza cabe en alguna parte en cualquiera de sus 4 giros.
+func fits_any_rotation(shape: Array) -> bool:
+	var s := shape
+	for k in 4:
+		if fits_anywhere(s):
+			return true
+		s = rotate_shape(s)
+	return false
+
+
 func fits_anywhere(shape: Array) -> bool:
 	for r in SIZE:
 		for c in SIZE:
@@ -196,14 +215,14 @@ func random_set(rng: RandomNumberGenerator) -> Array:
 			set_.append(SHAPES[rng.randi_range(0, SHAPES.size() - 1)])
 		best = set_
 		for s in set_:
-			if fits_anywhere(s):
+			if fits_any_rotation(s):
 				return set_
 	return best
 
 
-## true si ninguna de las piezas disponibles cabe.
+## true si ninguna de las piezas disponibles cabe, ni siquiera girándola.
 func is_game_over(pieces: Array) -> bool:
 	for s in pieces:
-		if s != null and fits_anywhere(s):
+		if s != null and fits_any_rotation(s):
 			return false
 	return true

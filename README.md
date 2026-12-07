@@ -4,7 +4,8 @@ Juego para Android hecho con **Godot 4.7** (renderizador Compatibility).
 Dos modos independientes:
 
 - **Bloques**: rompecabezas en un tablero de 8 × 8 en la playa. Se arrastran
-  piezas desde la bandeja y se limpian filas y columnas completas.
+  piezas desde la bandeja (un toque las gira 90°) y se limpian filas y
+  columnas completas.
 - **Ritmo**: Tuanis avanza solo al compás de la música por la selva. Tocar la
   pantalla = saltar (mantener presionado = saltar seguido). Al chocar, se
   reinicia desde el inicio y suma un intento.
