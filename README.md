@@ -3,7 +3,7 @@
 Juego para Android hecho con **Godot 4.7** (renderizador Compatibility).
 Dos modos independientes:
 
-- **Bloques**: rompecabezas en un tablero de 8 × 8 con estilo neón morado. Se arrastran
+- **Bloques**: rompecabezas en un tablero de 8 × 8 con fondo azul de neón y bloques de colores. Se arrastran
   piezas desde la bandeja (un toque las gira 90°) y se limpian filas y
   columnas completas.
 - **Ritmo**: Tuanis avanza solo al compás de la música por la selva. Tocar la

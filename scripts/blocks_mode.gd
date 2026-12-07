@@ -1,11 +1,10 @@
 extends Node3D
-## Modo Bloques: rompecabezas de 8 × 8 con estilo neón morado.
+## Modo Bloques: rompecabezas de 8 × 8 con fondo azul de neón y bloques de colores.
 ## Se arrastran piezas desde la bandeja; las filas y columnas llenas se limpian.
 
 const Mk = preload("res://scripts/mk.gd")
 const Synth = preload("res://scripts/synth.gd")
 const Logic = preload("res://scripts/blocks_logic.gd")
-const Tuanis = preload("res://scripts/tuanis.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Neon = preload("res://scripts/neon.gd")
 
@@ -24,7 +23,6 @@ var logic := Logic.new()
 var rng := RandomNumberGenerator.new()
 var camera: Camera3D
 var hud
-var tuanis
 var block_nodes: Array = []          # 64 nodos (o null)
 var pieces: Array = [null, null, null]       # formas en la bandeja
 var piece_colors: Array = [0, 0, 0]
@@ -72,9 +70,9 @@ func _notification(what: int) -> void:
 func _build_scene() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Neon.BG
+	env.background_color = Neon.BLUE_BG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.5, 0.9)
+	env.ambient_light_color = Color(0.5, 0.65, 1.0)
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
@@ -93,43 +91,37 @@ func _build_scene() -> void:
 
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 40.0
+	camera.fov = 36.0
 	add_child(camera)
-	camera.position = Vector3(0, 13.5, 4.0)
-	camera.look_at(Vector3(0, 0, 1.1))
+	camera.position = Vector3(0, 14.5, 3.2)
+	camera.look_at(Vector3(0, 0, 1.6))
 
 	# Piso con cuadrícula luminosa y resplandor detrás del tablero
-	var floor_ := Neon.grid_floor()
+	var floor_ := Neon.grid_floor(90.0, 45.0, Neon.BLUE_BG, Neon.BLUE_LINE)
 	floor_.position = Vector3(0, -0.6, 0)
 	add_child(floor_)
-	var halo := Neon.glow_disc(9.0, Color(0.55, 0.25, 1.0))
+	var halo := Neon.glow_disc(9.0, Color(0.2, 0.5, 1.0))
 	halo.position = Vector3(0, -0.55, 0)
 	add_child(halo)
-	var halo2 := Neon.glow_disc(4.5, Color(0.6, 0.35, 1.0))
+	var halo2 := Neon.glow_disc(4.5, Color(0.3, 0.7, 1.0))
 	halo2.position = Vector3(0, -0.55, TRAY_Z)
 	add_child(halo2)
 
 	# Tablero oscuro con borde de neón
-	add_child(Mk.box(Vector3(8.7, 0.4, 8.7), Color(0.1, 0.04, 0.24), Vector3(0, -0.2, 0)))
+	add_child(Mk.box(Vector3(8.7, 0.4, 8.7), Color(0.02, 0.06, 0.26), Vector3(0, -0.2, 0)))
 	for r in SIZE:
 		for c in SIZE:
 			var shade := 1.0 if (r + c) % 2 == 0 else 0.88
-			var tile := Mk.box(Vector3(0.92, 0.04, 0.92), Color(0.2 * shade, 0.1 * shade, 0.42 * shade), _cell_pos(c, r, 0.02))
+			var tile := Mk.box(Vector3(0.92, 0.04, 0.92), Color(0.06 * shade, 0.16 * shade, 0.5 * shade), _cell_pos(c, r, 0.02))
 			add_child(tile)
 	_add_neon_frame(Vector3(0, 0, 0), 8.9, 8.9)
 	# Bandeja
-	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.1, 0.04, 0.24), Vector3(0, -0.35, TRAY_Z)))
+	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.02, 0.06, 0.26), Vector3(0, -0.35, TRAY_Z)))
 	_add_neon_frame(Vector3(0, -0.22, TRAY_Z), 8.9, 3.0)
-
-	# Tuanis mira el tablero desde arriba
-	tuanis = Tuanis.new(0.85)
-	add_child(tuanis)
-	tuanis.position = Vector3(0.0, 0.45, -5.5)
-	tuanis.rotation_degrees = Vector3(-45, 0, 0)
 
 	# Fantasmas (vista previa de dónde cae la pieza)
 	for i in 9:
-		var g := Neon.light_box(Vector3(0.88, 0.1, 0.88), Color(0.85, 0.7, 1.0), 0.45)
+		var g := Neon.light_box(Vector3(0.88, 0.1, 0.88), Color(0.8, 0.9, 1.0), 0.45)
 		g.visible = false
 		add_child(g)
 		ghost_nodes.append(g)
@@ -138,7 +130,7 @@ func _build_scene() -> void:
 ## Marco de neón (4 barras brillantes) alrededor de un rectángulo.
 func _add_neon_frame(center: Vector3, w: float, d: float) -> void:
 	var t := 0.12
-	var col := Color(Neon.NEON.r * 1.6, Neon.NEON.g * 1.6, Neon.NEON.b * 1.6)
+	var col := Color(Neon.BLUE_NEON.r * 1.6, Neon.BLUE_NEON.g * 1.6, Neon.BLUE_NEON.b * 1.6)
 	for spec in [[Vector3(w + t, t, t), Vector3(0, 0.05, -d * 0.5)], [Vector3(w + t, t, t), Vector3(0, 0.05, d * 0.5)],
 			[Vector3(t, t, d + t), Vector3(-w * 0.5, 0.05, 0)], [Vector3(t, t, d + t), Vector3(w * 0.5, 0.05, 0)]]:
 		var bar := Neon.light_box(spec[0], col)
@@ -384,7 +376,6 @@ func _place(i: int, cell: Vector2i) -> void:
 		if res.lines >= 2:
 			_shake(0.25 + 0.1 * res.lines)
 		sfx_clear.play()
-		tuanis.cheer()
 		Mk.float_text(self, "+%d" % res.points, center, Color(1, 0.95, 0.4))
 		if res.lines >= 2:
 			Mk.float_text(self, "¡Combo x%d!" % res.lines, Vector3(0, 1.5, -1.0), Color(0.5, 1, 0.6), 140)
@@ -484,7 +475,7 @@ func _process(delta: float) -> void:
 			(piece_nodes[i] as Node3D).position.y = 0.2 + sin(_time * 2.4 + i * 1.3) * 0.06
 	var pulse := 1.3 + 0.35 * sin(_time * 3.0)
 	for bar in neon_border:
-		(bar.material_override as StandardMaterial3D).albedo_color = Color(Neon.NEON.r * pulse, Neon.NEON.g * pulse, Neon.NEON.b * pulse)
+		(bar.material_override as StandardMaterial3D).albedo_color = Color(Neon.BLUE_NEON.r * pulse, Neon.BLUE_NEON.g * pulse, Neon.BLUE_NEON.b * pulse)
 
 
 func _update_hud() -> void:
@@ -494,7 +485,6 @@ func _update_hud() -> void:
 
 func _end_game() -> void:
 	game_over = true
-	tuanis.set_mood("sad")
 	sfx_over.play()
 	hud.set_message("¡Sin espacio!")
 	var record: bool = GameData.submit_blocks(logic.score)

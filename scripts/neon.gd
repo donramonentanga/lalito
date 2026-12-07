@@ -2,16 +2,21 @@ extends RefCounted
 ## Estilo "neón" del modo Bloques: bloques biselados con brillo, cuadrícula
 ## luminosa y resplandores. Todo se genera por código (sin imágenes externas).
 
-## Paleta con predominio morado.
+## Paleta de los bloques: colores vivos, como en los juegos de bloques clásicos.
 const PALETTE := [
-	Color(0.62, 0.36, 1.0),    # violeta
-	Color(0.47, 0.27, 0.92),   # morado
-	Color(0.78, 0.58, 1.0),    # lavanda
-	Color(0.92, 0.32, 0.9),    # magenta
-	Color(1.0, 0.42, 0.68),    # rosado
-	Color(0.32, 0.82, 1.0),    # celeste
-	Color(1.0, 0.8, 0.28),     # dorado
+	Color(0.92, 0.22, 0.22),   # rojo
+	Color(1.0, 0.5, 0.18),     # anaranjado
+	Color(1.0, 0.78, 0.12),    # amarillo
+	Color(0.28, 0.78, 0.3),    # verde
+	Color(0.25, 0.74, 0.95),   # celeste
+	Color(0.28, 0.42, 0.95),   # azul
+	Color(0.6, 0.33, 0.9),     # morado
 ]
+
+## Colores del fondo azul de Bloques.
+const BLUE_BG := Color(0.02, 0.1, 0.42)
+const BLUE_LINE := Color(0.22, 0.48, 1.0)
+const BLUE_NEON := Color(0.55, 0.85, 1.0)
 
 const BG := Color(0.06, 0.02, 0.16)
 const GRID_LINE := Color(0.5, 0.28, 1.0)
@@ -93,13 +98,13 @@ static func block_mesh(c: Color) -> ArrayMesh:
 
 
 ## Suelo con cuadrícula luminosa.
-static func grid_floor(size := 90.0, cells := 45.0) -> MeshInstance3D:
+static func grid_floor(size := 90.0, cells := 45.0, bg := BG, line := GRID_LINE) -> MeshInstance3D:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(BG)
+	img.fill(bg)
 	for k in 64:
 		for w in 2:
-			img.set_pixel(k, w, GRID_LINE)
-			img.set_pixel(w, k, GRID_LINE)
+			img.set_pixel(k, w, line)
+			img.set_pixel(w, k, line)
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	var m := StandardMaterial3D.new()
