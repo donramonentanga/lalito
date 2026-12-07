@@ -13,7 +13,7 @@ const SIZE := 8
 const CELL := 1.0
 const BLOCK_SIZE := Vector3(0.9, 0.5, 0.9)
 const TRAY_Z := 6.5
-const TRAY_X := [-3.0, 0.0, 3.0]
+const TRAY_X := [-2.95, 0.0, 2.95]
 const TRAY_SCALE := 0.6
 const DRAG_Y := 1.0
 const DRAG_OFFSET := Vector3(0, 0, -2.2)   # la pieza va por encima del dedo
@@ -93,10 +93,10 @@ func _build_scene() -> void:
 
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 46.0
+	camera.fov = 40.0
 	add_child(camera)
-	camera.position = Vector3(0, 17.0, 6.0)
-	camera.look_at(Vector3(0, 0, 0.0))
+	camera.position = Vector3(0, 13.5, 4.0)
+	camera.look_at(Vector3(0, 0, 1.1))
 
 	# Piso con cuadrícula luminosa y resplandor detrás del tablero
 	var floor_ := Neon.grid_floor()
@@ -118,13 +118,13 @@ func _build_scene() -> void:
 			add_child(tile)
 	_add_neon_frame(Vector3(0, 0, 0), 8.9, 8.9)
 	# Bandeja
-	add_child(Mk.box(Vector3(9.4, 0.25, 2.8), Color(0.1, 0.04, 0.24), Vector3(0, -0.35, TRAY_Z)))
-	_add_neon_frame(Vector3(0, -0.22, TRAY_Z), 9.6, 3.0)
+	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.1, 0.04, 0.24), Vector3(0, -0.35, TRAY_Z)))
+	_add_neon_frame(Vector3(0, -0.22, TRAY_Z), 8.9, 3.0)
 
 	# Tuanis mira el tablero desde arriba
 	tuanis = Tuanis.new(0.85)
 	add_child(tuanis)
-	tuanis.position = Vector3(-3.3, 0.45, -5.6)
+	tuanis.position = Vector3(0.0, 0.45, -5.5)
 	tuanis.rotation_degrees = Vector3(-45, 0, 0)
 
 	# Fantasmas (vista previa de dónde cae la pieza)
