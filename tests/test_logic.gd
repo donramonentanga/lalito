@@ -1,0 +1,113 @@
+extends SceneTree
+## Pruebas sin pantalla:  godot --headless -s res://tests/test_logic.gd
+## 1) Lógica de Bloques. 2) Que el nivel de Ritmo se pueda terminar
+##    (búsqueda de todas las secuencias de saltos posibles, cuadro a cuadro).
+
+const Logic = preload("res://scripts/blocks_logic.gd")
+const Sim = preload("res://scripts/rhythm_sim.gd")
+const Level = preload("res://scripts/rhythm_level.gd")
+
+var failures := 0
+
+
+func _init() -> void:
+	test_blocks()
+	test_rhythm()
+	print("RESULTADO: %s" % ("OK" if failures == 0 else "%d FALLOS" % failures))
+	quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		print("  ok  ", msg)
+	else:
+		failures += 1
+		print("  FALLO ", msg)
+
+
+func test_blocks() -> void:
+	print("Bloques")
+	var L := Logic.new()
+	var i4: Array = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
+	check(L.can_place(i4, 0, 0), "cabe una I4 en la esquina")
+	check(not L.can_place(i4, 5, 0), "no cabe fuera del tablero")
+	L.place(i4, 0, 0, 1)
+	check(not L.can_place(i4, 0, 0), "no cabe encima de otra")
+	var res: Dictionary = L.place(i4, 4, 0, 2)
+	check(res.lines == 1 and res.rows == [0], "fila completa se limpia")
+	check(L.is_empty(), "tablero queda vacío tras limpiar")
+	check(res.points == 4 + 80 + 300, "puntos: 4 celdas + 80 línea + 300 tablero limpio (%d)" % res.points)
+	# Fila y columna a la vez
+	L.reset()
+	for c in 7:
+		L.place([Vector2i(0, 0)], c + 1, 0, 0)
+	for r in 7:
+		L.place([Vector2i(0, 0)], 0, r + 1, 0)
+	res = L.place([Vector2i(0, 0)], 0, 0, 0)
+	check(res.lines == 2 and res.cleared.size() == 15, "fila y columna juntas: 15 celdas")
+	# Fin de juego
+	L.reset()
+	for r in 8:
+		for c in 8:
+			if (r + c) % 2 == 0:
+				L.grid[r * 8 + c] = 0
+	check(L.is_game_over([[Vector2i(0, 0), Vector2i(1, 0)], null, null]), "sin espacio para un dominó en tablero ajedrezado")
+	check(not L.is_game_over([[Vector2i(0, 0)]]), "una pieza de 1 sí cabe")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	L.reset()
+	check(L.random_set(rng).size() == 3, "la bandeja trae 3 piezas")
+	var ok_shapes := true
+	for s in Logic.SHAPES:
+		var sz := Logic.shape_size(s)
+		if sz.x > 5 or sz.y > 5:
+			ok_shapes = false
+	check(ok_shapes, "las %d formas miden 5 × 5 o menos" % Logic.SHAPES.size())
+
+
+func test_rhythm() -> void:
+	print("Ritmo")
+	var rows := Level.build()
+	check(rows[0].length() == rows[1].length() and rows[1].length() == rows[2].length(), "las 3 filas miden igual (%d columnas)" % rows[0].length())
+	var sim := Sim.new()
+	sim.setup(rows)
+	# Sin saltar debe morir
+	for f in 20000:
+		sim.step(1.0 / 120.0, false)
+		if sim.dead or sim.finished:
+			break
+	check(sim.dead, "sin saltar, Tuanis choca (en x=%.1f)" % sim.x)
+
+	# Búsqueda en anchura: en cada cuadro en el suelo, saltar o no saltar.
+	# Con "paso" > 1 solo se permite decidir cada N cuadros: si aun así se termina,
+	# el nivel no exige precisión de un solo cuadro.
+	for paso in [1, 6, 12]:
+		var r := _solve(sim, paso)
+		check(r[0], "se puede terminar decidiendo cada %d cuadros de 1/120 s (llegó a x=%.1f de %d, %.1f s)" % [paso, r[1], sim.length, r[2]])
+
+
+func _solve(sim, paso: int) -> Array:
+	sim.reset()
+	var states := [sim.copy_state()]
+	var frames := 0
+	var max_x := 0.0
+	var finished := false
+	while states.size() > 0 and frames < 20000:
+		var next := {}
+		var can_decide := frames % paso == 0
+		for s in states:
+			for jump in ([false, true] if (s[3] and can_decide) else [false]):
+				sim.set_state(s)
+				sim.step(1.0 / 120.0, jump)
+				if sim.dead:
+					continue
+				if sim.finished:
+					finished = true
+				max_x = maxf(max_x, sim.x)
+				var key := "%d|%d|%d" % [int(sim.y * 200), int(sim.vy * 20), int(sim.grounded)]
+				next[key] = sim.copy_state()
+		states = next.values()
+		frames += 1
+		if finished:
+			break
+	return [finished, max_x, frames / 120.0]

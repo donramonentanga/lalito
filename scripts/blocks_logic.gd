@@ -1,0 +1,209 @@
+extends RefCounted
+## Lógica pura del modo Bloques (sin gráficos), para poder probarla aparte.
+## Tablero de 8 × 8. Cada pieza es una lista de celdas Vector2i(columna, fila).
+
+const SIZE := 8
+
+const SHAPES := [
+	# 1 a 5 en línea
+	[Vector2i(0, 0)],
+	[Vector2i(0, 0), Vector2i(1, 0)],
+	[Vector2i(0, 0), Vector2i(0, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3), Vector2i(0, 4)],
+	# Cuadrados y rectángulos
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+	# Esquinas pequeñas
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+	[Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	# L y J
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2)],
+	[Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+	[Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(0, 2)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)],
+	# T
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
+	[Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)],
+	[Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
+	# S y Z
+	[Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
+	[Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2)],
+	# L grande 3 × 3
+	[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2)],
+	[Vector2i(2, 0), Vector2i(2, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
+]
+
+var grid: PackedInt32Array   # -1 = vacío; otro valor = índice de color
+var streak := 0              # jugadas seguidas que limpian líneas
+var score := 0
+
+
+func _init() -> void:
+	reset()
+
+
+func reset() -> void:
+	grid = PackedInt32Array()
+	grid.resize(SIZE * SIZE)
+	grid.fill(-1)
+	streak = 0
+	score = 0
+
+
+func get_cell(c: int, r: int) -> int:
+	return grid[r * SIZE + c]
+
+
+static func shape_size(shape: Array) -> Vector2i:
+	var w := 0
+	var h := 0
+	for p: Vector2i in shape:
+		w = maxi(w, p.x + 1)
+		h = maxi(h, p.y + 1)
+	return Vector2i(w, h)
+
+
+func can_place(shape: Array, c: int, r: int) -> bool:
+	for p: Vector2i in shape:
+		var x := c + p.x
+		var y := r + p.y
+		if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+			return false
+		if grid[y * SIZE + x] != -1:
+			return false
+	return true
+
+
+func fits_anywhere(shape: Array) -> bool:
+	for r in SIZE:
+		for c in SIZE:
+			if can_place(shape, c, r):
+				return true
+	return false
+
+
+## Coloca la pieza y limpia filas y columnas completas.
+## Devuelve {rows, cols, cleared (celdas), points, streak}.
+func place(shape: Array, c: int, r: int, color: int) -> Dictionary:
+	for p: Vector2i in shape:
+		grid[(r + p.y) * SIZE + (c + p.x)] = color
+	var rows: Array[int] = []
+	var cols: Array[int] = []
+	for y in SIZE:
+		var full := true
+		for x in SIZE:
+			if grid[y * SIZE + x] == -1:
+				full = false
+				break
+		if full:
+			rows.append(y)
+	for x in SIZE:
+		var full := true
+		for y in SIZE:
+			if grid[y * SIZE + x] == -1:
+				full = false
+				break
+		if full:
+			cols.append(x)
+	var cleared: Array[Vector2i] = []
+	var seen := {}
+	for y in rows:
+		for x in SIZE:
+			var k := Vector2i(x, y)
+			if not seen.has(k):
+				seen[k] = true
+				cleared.append(k)
+	for x in cols:
+		for y in SIZE:
+			var k := Vector2i(x, y)
+			if not seen.has(k):
+				seen[k] = true
+				cleared.append(k)
+	for k in cleared:
+		grid[k.y * SIZE + k.x] = -1
+	var lines := rows.size() + cols.size()
+	var points := shape.size()
+	if lines > 0:
+		streak += 1
+		# 1 línea = 80, 2 = 320, 3 = 720…; la racha suma 20 % por jugada seguida
+		points += int(80 * lines * lines * (1.0 + 0.2 * (streak - 1)))
+	else:
+		streak = 0
+	if is_empty():
+		points += 300  # tablero limpio
+	score += points
+	return {"rows": rows, "cols": cols, "cleared": cleared, "points": points, "streak": streak, "lines": lines}
+
+
+## Celdas ya ocupadas que se limpiarían si la pieza se colocara ahí.
+func preview_clear(shape: Array, c: int, r: int) -> Array[Vector2i]:
+	var g := grid.duplicate()
+	for p: Vector2i in shape:
+		g[(r + p.y) * SIZE + (c + p.x)] = 99
+	var out: Array[Vector2i] = []
+	for y in SIZE:
+		var full := true
+		for x in SIZE:
+			if g[y * SIZE + x] == -1:
+				full = false
+				break
+		if full:
+			for x in SIZE:
+				out.append(Vector2i(x, y))
+	for x in SIZE:
+		var full := true
+		for y in SIZE:
+			if g[y * SIZE + x] == -1:
+				full = false
+				break
+		if full:
+			for y in SIZE:
+				out.append(Vector2i(x, y))
+	return out
+
+
+func is_empty() -> bool:
+	for v in grid:
+		if v != -1:
+			return false
+	return true
+
+
+## Tres piezas al azar; se intenta que al menos una quepa en el tablero.
+func random_set(rng: RandomNumberGenerator) -> Array:
+	var best: Array = []
+	for attempt in 30:
+		var set_ := []
+		for i in 3:
+			set_.append(SHAPES[rng.randi_range(0, SHAPES.size() - 1)])
+		best = set_
+		for s in set_:
+			if fits_anywhere(s):
+				return set_
+	return best
+
+
+## true si ninguna de las piezas disponibles cabe.
+func is_game_over(pieces: Array) -> bool:
+	for s in pieces:
+		if s != null and fits_anywhere(s):
+			return false
+	return true
