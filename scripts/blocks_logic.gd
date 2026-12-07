@@ -119,11 +119,8 @@ func fits_anywhere(shape: Array) -> bool:
 	return false
 
 
-## Coloca la pieza y limpia filas y columnas completas.
-## Devuelve {rows, cols, cleared (celdas), points, streak}.
-func place(shape: Array, c: int, r: int, color: int) -> Dictionary:
-	for p: Vector2i in shape:
-		grid[(r + p.y) * SIZE + (c + p.x)] = color
+## Filas y columnas llenas en este momento.
+func _full_lines() -> Array:
 	var rows: Array[int] = []
 	var cols: Array[int] = []
 	for y in SIZE:
@@ -142,34 +139,86 @@ func place(shape: Array, c: int, r: int, color: int) -> Dictionary:
 				break
 		if full:
 			cols.append(x)
-	var cleared: Array[Vector2i] = []
-	var seen := {}
-	for y in rows:
-		for x in SIZE:
-			var k := Vector2i(x, y)
-			if not seen.has(k):
-				seen[k] = true
-				cleared.append(k)
-	for x in cols:
-		for y in SIZE:
-			var k := Vector2i(x, y)
-			if not seen.has(k):
-				seen[k] = true
-				cleared.append(k)
-	for k in cleared:
-		grid[k.y * SIZE + k.x] = -1
-	var lines := rows.size() + cols.size()
+	return [rows, cols]
+
+
+## Hace caer los bloques de cada columna hasta el fondo (fila 7).
+## Devuelve los movimientos como pares [desde, hasta] (Vector2i columna, fila).
+func apply_gravity() -> Array:
+	var moves := []
+	for x in SIZE:
+		var w := SIZE - 1
+		for y in range(SIZE - 1, -1, -1):
+			var v := grid[y * SIZE + x]
+			if v == -1:
+				continue
+			if y != w:
+				grid[w * SIZE + x] = v
+				grid[y * SIZE + x] = -1
+				moves.append([Vector2i(x, y), Vector2i(x, w)])
+			w -= 1
+	return moves
+
+
+## Coloca la pieza y limpia filas y columnas completas.
+## Después de limpiar, los bloques de arriba caen al fondo; si al caer se
+## completan más líneas, también se limpian (cascada).
+## Devuelve {rows, cols, cleared, points, streak, lines, steps}; cada paso de
+## steps es {rows, cols, cleared, moves} en el orden en que ocurre.
+func place(shape: Array, c: int, r: int, color: int) -> Dictionary:
+	for p: Vector2i in shape:
+		grid[(r + p.y) * SIZE + (c + p.x)] = color
+	var steps := []
+	var all_cleared: Array[Vector2i] = []
+	var total_lines := 0
+	var line_points := 0
+	var cascade := 0
+	while true:
+		var full: Array = _full_lines()
+		var rows: Array[int] = full[0]
+		var cols: Array[int] = full[1]
+		var n := rows.size() + cols.size()
+		if n == 0:
+			break
+		var cleared: Array[Vector2i] = []
+		var seen := {}
+		for y in rows:
+			for x in SIZE:
+				var k := Vector2i(x, y)
+				if not seen.has(k):
+					seen[k] = true
+					cleared.append(k)
+		for x in cols:
+			for y in SIZE:
+				var k := Vector2i(x, y)
+				if not seen.has(k):
+					seen[k] = true
+					cleared.append(k)
+		for k in cleared:
+			grid[k.y * SIZE + k.x] = -1
+		all_cleared.append_array(cleared)
+		total_lines += n
+		# 1 línea = 80, 2 = 320, 3 = 720…; cada cascada suma 50 % más
+		line_points += int(80 * n * n * (1.0 + 0.5 * cascade))
+		cascade += 1
+		var moves := apply_gravity()
+		steps.append({"rows": rows, "cols": cols, "cleared": cleared, "moves": moves})
+		if moves.is_empty():
+			break
 	var points := shape.size()
-	if lines > 0:
+	if total_lines > 0:
 		streak += 1
-		# 1 línea = 80, 2 = 320, 3 = 720…; la racha suma 20 % por jugada seguida
-		points += int(80 * lines * lines * (1.0 + 0.2 * (streak - 1)))
+		# la racha suma 20 % por jugada seguida que limpia
+		points += int(line_points * (1.0 + 0.2 * (streak - 1)))
 	else:
 		streak = 0
 	if is_empty():
 		points += 300  # tablero limpio
 	score += points
-	return {"rows": rows, "cols": cols, "cleared": cleared, "points": points, "streak": streak, "lines": lines}
+	var first_rows: Array = steps[0].rows if steps.size() > 0 else []
+	var first_cols: Array = steps[0].cols if steps.size() > 0 else []
+	return {"rows": first_rows, "cols": first_cols, "cleared": all_cleared, "points": points,
+		"streak": streak, "lines": total_lines, "steps": steps, "cascades": steps.size()}
 
 
 ## Celdas ya ocupadas que se limpiarían si la pieza se colocara ahí.

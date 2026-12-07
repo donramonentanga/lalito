@@ -53,6 +53,26 @@ func test_blocks() -> void:
 				L.grid[r * 8 + c] = 0
 	check(L.is_game_over([[Vector2i(0, 0), Vector2i(1, 0)], null, null]), "sin espacio para un dominó en tablero ajedrezado")
 	check(not L.is_game_over([[Vector2i(0, 0)]]), "una pieza de 1 sí cabe")
+	# Gravedad: al limpiar la fila de abajo, un bloque suelto de arriba cae al fondo
+	L.reset()
+	L.place([Vector2i(0, 0)], 2, 1, 3)
+	for c in 8:
+		if c != 5:
+			L.place([Vector2i(0, 0)], c, 7, 0)
+	res = L.place([Vector2i(0, 0)], 5, 7, 0)
+	check(res.lines == 1, "se limpia la fila de abajo")
+	check(L.get_cell(2, 1) == -1 and L.get_cell(2, 7) == 3, "el bloque de arriba cayó al fondo")
+	check(res.steps.size() == 1 and res.steps[0].moves.size() == 1, "un movimiento de caída registrado")
+	# Cascada: al caer se completa otra fila
+	L.reset()
+	for c in 7:
+		L.grid[6 * 8 + c] = 1           # fila 6 casi llena (falta la columna 7)
+	L.grid[2 * 8 + 7] = 2               # bloque suelto en la columna 7, arriba
+	for c in 7:
+		L.grid[7 * 8 + c] = 1           # fila 7 casi llena (falta la columna 7)
+	res = L.place([Vector2i(0, 0)], 7, 7, 1)
+	check(res.cascades == 2 and res.lines == 2, "cascada: la caída completa otra fila (%d pasos, %d líneas)" % [res.cascades, res.lines])
+	check(L.is_empty(), "tras la cascada el tablero queda vacío")
 	# Girar piezas
 	var dom_h: Array = [Vector2i(0, 0), Vector2i(1, 0)]
 	var rot: Array = Logic.rotate_shape(dom_h)

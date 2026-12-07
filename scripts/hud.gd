@@ -11,6 +11,7 @@ var info_label: Label
 var center_label: Label
 var progress: ProgressBar
 var pause_btn: Button
+var bar: HBoxContainer
 var _pause_layer: CenterContainer
 var _over_layer: CenterContainer
 var _over_title: Label
@@ -34,7 +35,7 @@ func _ready() -> void:
 		top.add_theme_constant_override("margin_" + side, 28)
 	top.add_theme_constant_override("margin_top", 48)
 	root.add_child(top)
-	var bar := HBoxContainer.new()
+	bar = HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(bar)
 	var texts := VBoxContainer.new()
@@ -148,6 +149,18 @@ func _panel_box(layer_node: CenterContainer) -> VBoxContainer:
 func _show_layer(l: CenterContainer, v: bool) -> void:
 	l.visible = v
 	(l.get_meta("dim") as ColorRect).visible = v
+
+
+## Pone el marcador centrado arriba (lo usa Bloques).
+func center_score() -> void:
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.add_theme_font_size_override("font_size", 72)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(96, 0)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(spacer)
+	bar.move_child(spacer, 0)
 
 
 func set_score(text: String) -> void:

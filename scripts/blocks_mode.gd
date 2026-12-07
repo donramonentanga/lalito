@@ -52,6 +52,7 @@ func _ready() -> void:
 	_build_audio()
 	hud = Hud.new()
 	add_child(hud)
+	hud.center_score()
 	hud.restart_requested.connect(func(): get_tree().reload_current_scene())
 	hud.menu_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	_update_hud()
@@ -89,12 +90,14 @@ func _build_scene() -> void:
 	sun.light_color = Color(0.9, 0.85, 1.0)
 	add_child(sun)
 
+	# Cámara desde arriba, sin perspectiva: el tablero ocupa todo el ancho
 	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 36.0
+	camera.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(camera)
-	camera.position = Vector3(0, 14.5, 3.2)
-	camera.look_at(Vector3(0, 0, 1.6))
+	get_viewport().size_changed.connect(_fit_camera)
+	_fit_camera()
 
 	# Piso con cuadrícula luminosa y resplandor detrás del tablero
 	var floor_ := Neon.grid_floor(90.0, 45.0, Neon.BLUE_BG, Neon.BLUE_LINE)
@@ -125,6 +128,25 @@ func _build_scene() -> void:
 		g.visible = false
 		add_child(g)
 		ghost_nodes.append(g)
+
+
+## Ajusta la cámara: tablero y bandeja a todo lo ancho, debajo del marcador.
+func _fit_camera() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var hud_px := 210.0                     # alto del marcador (en píxeles del lienzo)
+	var z_top := -4.62                      # borde de arriba del tablero
+	var z_bottom := TRAY_Z + 1.6            # borde de abajo de la bandeja
+	var content_h := z_bottom - z_top
+	var size := 9.25                        # ancho visible: el tablero llena la pantalla
+	var avail_px := maxf(vp.y - hud_px, 100.0)
+	if content_h * vp.x / avail_px > size:
+		size = content_h * vp.x / avail_px  # pantalla baja: se achica para que quepa
+	camera.size = size
+	var wpp := size / vp.x                  # unidades del mundo por píxel
+	var visible_h := vp.y * wpp
+	var extra := maxf(0.0, visible_h - hud_px * wpp - content_h)
+	var screen_top := z_top - hud_px * wpp - extra * 0.2
+	camera.position = Vector3(0, 30.0, screen_top + visible_h * 0.5)
 
 
 ## Marco de neón (4 barras brillantes) alrededor de un rectángulo.
@@ -371,11 +393,20 @@ func _place(i: int, cell: Vector2i) -> void:
 	var res: Dictionary = logic.place(shape, cell.x, cell.y, piece_colors[i])
 	var center := _cell_pos(cell.x, cell.y, 1.0)
 	if res.lines > 0:
-		_clear_cells(res.cleared, center)
-		_line_beams(res.rows, res.cols)
+		# Cada paso: se limpian las líneas y luego caen los bloques de arriba
+		var t := 0.0
+		for step in res.steps:
+			_clear_cells(step.cleared, center, t)
+			_line_beams(step.rows, step.cols, t)
+			_fall_blocks(step.moves, t + 0.32)
+			if t > 0.0:
+				get_tree().create_timer(t).timeout.connect(sfx_clear.play)
+			t += 0.6
 		if res.lines >= 2:
 			_shake(0.25 + 0.1 * res.lines)
 		sfx_clear.play()
+		if res.cascades >= 2:
+			Mk.float_text(self, "¡Cascada x%d!" % res.cascades, Vector3(0, 1.5, 1.0), Color(1.0, 0.7, 0.3), 140)
 		Mk.float_text(self, "+%d" % res.points, center, Color(1, 0.95, 0.4))
 		if res.lines >= 2:
 			Mk.float_text(self, "¡Combo x%d!" % res.lines, Vector3(0, 1.5, -1.0), Color(0.5, 1, 0.6), 140)
@@ -389,7 +420,7 @@ func _place(i: int, cell: Vector2i) -> void:
 		_end_game()
 
 
-func _clear_cells(cells: Array, origin: Vector3) -> void:
+func _clear_cells(cells: Array, origin: Vector3, start := 0.0) -> void:
 	for k: Vector2i in cells:
 		var idx := k.y * SIZE + k.x
 		var n = block_nodes[idx]
@@ -399,13 +430,35 @@ func _clear_cells(cells: Array, origin: Vector3) -> void:
 		var node := n as Node3D
 		var delay := (node.position - origin).length() * 0.02 + 0.08
 		# Destello blanco y luego estallido en pedacitos
-		(node.get_child(0) as MeshInstance3D).material_override = Neon.flash_material()
+		var mi := node.get_child(0) as MeshInstance3D
 		var tw := node.create_tween()
+		tw.tween_interval(start)
+		tw.tween_callback(func(): mi.material_override = Neon.flash_material())
 		tw.tween_property(node, "scale", Vector3.ONE * 1.2, 0.08).set_delay(delay)
 		tw.tween_callback(_burst.bind(node.position, (node.get_child(0) as MeshInstance3D).mesh))
 		tw.tween_property(node, "scale", Vector3.ZERO, 0.12)
 		tw.tween_callback(node.queue_free)
 	highlighted = []
+
+
+## Los bloques que quedaron arriba caen hasta el fondo de su columna.
+func _fall_blocks(moves: Array, start: float) -> void:
+	for mv in moves:
+		var a: Vector2i = mv[0]
+		var b: Vector2i = mv[1]
+		var n = block_nodes[a.y * SIZE + a.x]
+		block_nodes[a.y * SIZE + a.x] = null
+		block_nodes[b.y * SIZE + b.x] = n
+		if n == null:
+			continue
+		var node := n as Node3D
+		var target := _cell_pos(b.x, b.y)
+		var dur := 0.08 + 0.04 * (b.y - a.y)
+		var tw := node.create_tween()
+		tw.tween_interval(start)
+		tw.tween_property(node, "position", target, dur).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(node, "scale", Vector3(1.1, 0.8, 1.1), 0.05)
+		tw.tween_property(node, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Pedacitos brillantes que salen volando desde un bloque.
@@ -440,7 +493,10 @@ func _light_trail(pos: Vector3, color: Color) -> void:
 
 
 ## Haz de luz que barre las filas y columnas que se limpian.
-func _line_beams(rows: Array, cols: Array) -> void:
+func _line_beams(rows: Array, cols: Array, start := 0.0) -> void:
+	if start > 0.0:
+		get_tree().create_timer(start).timeout.connect(_line_beams.bind(rows, cols, 0.0))
+		return
 	for r in rows:
 		_beam(Vector3(0, 0.55, (r - 3.5) * CELL), Vector3(8.6, 0.12, 0.95))
 	for c in cols:
