@@ -1,5 +1,5 @@
 extends Node3D
-## Modo Bloques: rompecabezas de 8 × 8 en una playa.
+## Modo Bloques: rompecabezas de 8 × 8 con estilo neón morado.
 ## Se arrastran piezas desde la bandeja; las filas y columnas llenas se limpian.
 
 const Mk = preload("res://scripts/mk.gd")
@@ -7,6 +7,7 @@ const Synth = preload("res://scripts/synth.gd")
 const Logic = preload("res://scripts/blocks_logic.gd")
 const Tuanis = preload("res://scripts/tuanis.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Neon = preload("res://scripts/neon.gd")
 
 const SIZE := 8
 const CELL := 1.0
@@ -17,11 +18,7 @@ const TRAY_SCALE := 0.6
 const DRAG_Y := 1.0
 const DRAG_OFFSET := Vector3(0, 0, -2.2)   # la pieza va por encima del dedo
 const TAP_SLOP := 18.0                      # píxeles: menos que esto es un toque (girar)
-const COLORS := [
-	Color(0.96, 0.33, 0.33), Color(1.0, 0.6, 0.2), Color(1.0, 0.85, 0.25),
-	Color(0.4, 0.82, 0.35), Color(0.25, 0.8, 0.9), Color(0.33, 0.5, 0.98),
-	Color(0.7, 0.42, 0.95),
-]
+const COLORS := Neon.PALETTE
 
 var logic := Logic.new()
 var rng := RandomNumberGenerator.new()
@@ -39,6 +36,8 @@ var ghost_nodes: Array[MeshInstance3D] = []
 var ghost_cell = null                # Vector2i o null
 var highlighted: Array[Vector2i] = []
 var game_over := false
+var neon_border: Array[MeshInstance3D] = []
+var _time := 0.0
 
 var sfx_pick: AudioStreamPlayer
 var sfx_rotate: AudioStreamPlayer
@@ -71,7 +70,26 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ Escena
 
 func _build_scene() -> void:
-	var env := Mk.world(self, Color(0.22, 0.5, 0.92), Color(0.78, 0.9, 1.0), Color(0.85, 0.78, 0.6), Vector3(-60, -25, 0))
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Neon.BG
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.5, 0.9)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-60, -25, 0)
+	sun.light_color = Color(0.9, 0.85, 1.0)
+	add_child(sun)
 
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
@@ -80,26 +98,28 @@ func _build_scene() -> void:
 	camera.position = Vector3(0, 17.0, 6.0)
 	camera.look_at(Vector3(0, 0, 0.0))
 
-	# Arena y mar
-	add_child(Mk.box(Vector3(60, 0.4, 44), Color(0.76, 0.6, 0.38), Vector3(0, -0.6, 4)))
-	add_child(Mk.box(Vector3(80, 0.2, 40), Color(0.12, 0.6, 0.86), Vector3(0, -0.55, -38)))
-	add_child(Mk.box(Vector3(80, 0.21, 1.2), Color(0.95, 0.98, 1.0), Vector3(0, -0.5, -18.4)))
+	# Piso con cuadrícula luminosa y resplandor detrás del tablero
+	var floor_ := Neon.grid_floor()
+	floor_.position = Vector3(0, -0.6, 0)
+	add_child(floor_)
+	var halo := Neon.glow_disc(9.0, Color(0.55, 0.25, 1.0))
+	halo.position = Vector3(0, -0.55, 0)
+	add_child(halo)
+	var halo2 := Neon.glow_disc(4.5, Color(0.6, 0.35, 1.0))
+	halo2.position = Vector3(0, -0.55, TRAY_Z)
+	add_child(halo2)
 
-	# Palmeras alrededor
-	for p in [Vector3(-6.8, -0.4, -6.0), Vector3(6.9, -0.4, -4.5), Vector3(-7.2, -0.4, 2.0),
-			Vector3(7.4, -0.4, 3.5), Vector3(-6.5, -0.4, 9.5), Vector3(6.6, -0.4, 10.5)]:
-		add_child(Mk.palm(p, randf_range(3.0, 4.2), randf_range(-0.2, 0.2)))
-
-	# Tablero de madera
-	add_child(Mk.box(Vector3(8.9, 0.5, 8.9), Color(0.55, 0.36, 0.2), Vector3(0, -0.25, 0)))
-	add_child(Mk.box(Vector3(9.3, 0.3, 9.3), Color(0.42, 0.26, 0.14), Vector3(0, -0.42, 0)))
+	# Tablero oscuro con borde de neón
+	add_child(Mk.box(Vector3(8.7, 0.4, 8.7), Color(0.1, 0.04, 0.24), Vector3(0, -0.2, 0)))
 	for r in SIZE:
 		for c in SIZE:
-			var shade := 0.33 if (r + c) % 2 == 0 else 0.3
-			add_child(Mk.box(Vector3(0.94, 0.04, 0.94), Color(shade * 0.75, shade * 0.5, shade * 0.95), _cell_pos(c, r, 0.02)))
-
+			var shade := 1.0 if (r + c) % 2 == 0 else 0.88
+			var tile := Mk.box(Vector3(0.92, 0.04, 0.92), Color(0.2 * shade, 0.1 * shade, 0.42 * shade), _cell_pos(c, r, 0.02))
+			add_child(tile)
+	_add_neon_frame(Vector3(0, 0, 0), 8.9, 8.9)
 	# Bandeja
-	add_child(Mk.box(Vector3(9.6, 0.25, 2.8), Color(0.62, 0.42, 0.26), Vector3(0, -0.35, TRAY_Z)))
+	add_child(Mk.box(Vector3(9.4, 0.25, 2.8), Color(0.1, 0.04, 0.24), Vector3(0, -0.35, TRAY_Z)))
+	_add_neon_frame(Vector3(0, -0.22, TRAY_Z), 9.6, 3.0)
 
 	# Tuanis mira el tablero desde arriba
 	tuanis = Tuanis.new(0.85)
@@ -109,10 +129,22 @@ func _build_scene() -> void:
 
 	# Fantasmas (vista previa de dónde cae la pieza)
 	for i in 9:
-		var g := Mk.box(Vector3(0.9, 0.12, 0.9), Color(1, 1, 1, 0.5), Vector3.ZERO)
+		var g := Neon.light_box(Vector3(0.88, 0.1, 0.88), Color(0.85, 0.7, 1.0), 0.45)
 		g.visible = false
 		add_child(g)
 		ghost_nodes.append(g)
+
+
+## Marco de neón (4 barras brillantes) alrededor de un rectángulo.
+func _add_neon_frame(center: Vector3, w: float, d: float) -> void:
+	var t := 0.12
+	var col := Color(Neon.NEON.r * 1.6, Neon.NEON.g * 1.6, Neon.NEON.b * 1.6)
+	for spec in [[Vector3(w + t, t, t), Vector3(0, 0.05, -d * 0.5)], [Vector3(w + t, t, t), Vector3(0, 0.05, d * 0.5)],
+			[Vector3(t, t, d + t), Vector3(-w * 0.5, 0.05, 0)], [Vector3(t, t, d + t), Vector3(w * 0.5, 0.05, 0)]]:
+		var bar := Neon.light_box(spec[0], col)
+		bar.position = center + spec[1]
+		add_child(bar)
+		neon_border.append(bar)
 
 
 func _build_audio() -> void:
@@ -136,10 +168,21 @@ func _cell_pos(c: int, r: int, y := 0.28) -> Vector3:
 
 func _make_block(color: Color) -> Node3D:
 	var n := Node3D.new()
-	n.add_child(Mk.box(BLOCK_SIZE, color))
-	var cap := Mk.box(Vector3(0.66, 0.06, 0.66), color.lightened(0.3), Vector3(0, 0.27, 0))
-	n.add_child(cap)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Neon.block_mesh(color)
+	mi.material_override = Neon.block_material()
+	mi.position.y = 0.0
+	n.add_child(mi)
 	return n
+
+
+## Enciende (brillo fuerte) o apaga todos los bloques de un nodo.
+func _set_hot(node: Node, hot: bool) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			child.material_override = Neon.block_material(hot)
+		else:
+			_set_hot(child, hot)
 
 
 func _make_piece_node(shape: Array, color: Color) -> Node3D:
@@ -238,6 +281,7 @@ func _move_drag(pos: Vector2) -> void:
 			return
 		moved = true
 		sfx_pick.play()
+		_set_hot(node, true)
 		var tw := node.create_tween()
 		tw.tween_property(node, "scale", Vector3.ONE, 0.08)
 	var p := _screen_to_plane(pos, DRAG_Y) + DRAG_OFFSET
@@ -276,11 +320,13 @@ func _set_highlight(cells: Array[Vector2i]) -> void:
 		var n = block_nodes[k.y * SIZE + k.x]
 		if n != null:
 			n.position.y = 0.28
+			_set_hot(n, false)
 	highlighted = []
 	for k in cells:
 		var n = block_nodes[k.y * SIZE + k.x]
 		if n != null:
-			n.position.y = 0.45
+			n.position.y = 0.4
+			_set_hot(n, true)
 			highlighted.append(k)
 
 
@@ -293,6 +339,7 @@ func _drop() -> void:
 		_rotate_piece(i)
 		return
 	var node: Node3D = piece_nodes[i]
+	_set_hot(node, false)
 	if ghost_cell == null:
 		var tw := node.create_tween()
 		tw.set_parallel(true)
@@ -316,10 +363,16 @@ func _place(i: int, cell: Vector2i) -> void:
 	pieces[i] = null
 	for p: Vector2i in shape:
 		var b := _make_block(color)
-		b.position = _cell_pos(cell.x + p.x, cell.y + p.y, 0.6)
+		var target := _cell_pos(cell.x + p.x, cell.y + p.y)
+		b.position = target + Vector3(0, 1.4, 0)
 		add_child(b)
+		_set_hot(b, true)
 		var tw := b.create_tween()
-		tw.tween_property(b, "position:y", 0.28, 0.12).set_ease(Tween.EASE_IN)
+		tw.tween_property(b, "position:y", target.y, 0.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(b, "scale", Vector3(1.12, 0.7, 1.12), 0.05)
+		tw.tween_property(b, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(_set_hot.bind(b, false)).set_delay(0.05)
+		_light_trail(target, color)
 		block_nodes[(cell.y + p.y) * SIZE + (cell.x + p.x)] = b
 	sfx_place.play()
 
@@ -327,6 +380,9 @@ func _place(i: int, cell: Vector2i) -> void:
 	var center := _cell_pos(cell.x, cell.y, 1.0)
 	if res.lines > 0:
 		_clear_cells(res.cleared, center)
+		_line_beams(res.rows, res.cols)
+		if res.lines >= 2:
+			_shake(0.25 + 0.1 * res.lines)
 		sfx_clear.play()
 		tuanis.cheer()
 		Mk.float_text(self, "+%d" % res.points, center, Color(1, 0.95, 0.4))
@@ -350,14 +406,85 @@ func _clear_cells(cells: Array, origin: Vector3) -> void:
 		if n == null:
 			continue
 		var node := n as Node3D
-		var delay := (node.position - origin).length() * 0.025
+		var delay := (node.position - origin).length() * 0.02 + 0.08
+		# Destello blanco y luego estallido en pedacitos
+		(node.get_child(0) as MeshInstance3D).material_override = Neon.flash_material()
 		var tw := node.create_tween()
-		tw.tween_property(node, "scale", Vector3.ONE * 1.25, 0.08).set_delay(delay)
-		tw.parallel().tween_property(node, "position:y", 1.0, 0.08).set_delay(delay)
-		tw.tween_property(node, "scale", Vector3.ZERO, 0.18)
-		tw.parallel().tween_property(node, "rotation:y", PI, 0.18)
+		tw.tween_property(node, "scale", Vector3.ONE * 1.2, 0.08).set_delay(delay)
+		tw.tween_callback(_burst.bind(node.position, (node.get_child(0) as MeshInstance3D).mesh))
+		tw.tween_property(node, "scale", Vector3.ZERO, 0.12)
 		tw.tween_callback(node.queue_free)
 	highlighted = []
+
+
+## Pedacitos brillantes que salen volando desde un bloque.
+func _burst(pos: Vector3, mesh: Mesh) -> void:
+	for k in 4:
+		var bit := MeshInstance3D.new()
+		bit.mesh = mesh
+		bit.material_override = Neon.block_material(true)
+		bit.position = pos
+		bit.scale = Vector3.ONE * 0.28
+		add_child(bit)
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.6, 1.6), randf_range(-1, 1)).normalized()
+		var dist := randf_range(1.0, 2.2)
+		var tw := bit.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(bit, "position", pos + dir * dist, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(bit, "rotation", Vector3(randf() * 6, randf() * 6, randf() * 6), 0.45)
+		tw.tween_property(bit, "scale", Vector3.ZERO, 0.45).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(bit.queue_free)
+
+
+## Estela de luz sobre un bloque que cae (como en la referencia).
+func _light_trail(pos: Vector3, color: Color) -> void:
+	var trail := Neon.light_box(Vector3(0.86, 1.6, 0.86), color.lightened(0.4), 0.35)
+	trail.position = pos + Vector3(0, 1.0, 0)
+	add_child(trail)
+	var tw := trail.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(trail, "scale:y", 0.05, 0.3).set_ease(Tween.EASE_IN)
+	tw.tween_property(trail, "position:y", pos.y + 0.2, 0.3).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(trail.queue_free)
+
+
+## Haz de luz que barre las filas y columnas que se limpian.
+func _line_beams(rows: Array, cols: Array) -> void:
+	for r in rows:
+		_beam(Vector3(0, 0.55, (r - 3.5) * CELL), Vector3(8.6, 0.12, 0.95))
+	for c in cols:
+		_beam(Vector3((c - 3.5) * CELL, 0.55, 0), Vector3(0.95, 0.12, 8.6))
+
+
+func _beam(pos: Vector3, size: Vector3) -> void:
+	var beam := Neon.light_box(size, Color(1.6, 1.3, 2.0), 0.9)
+	beam.position = pos
+	add_child(beam)
+	var thin := Vector3(1, 1, 0.1) if size.x > size.z else Vector3(0.1, 1, 1)
+	var tw := beam.create_tween()
+	tw.tween_property(beam, "scale", thin, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(beam.queue_free)
+
+
+## Temblor de cámara en los combos.
+func _shake(strength: float) -> void:
+	var base := camera.position
+	var tw := camera.create_tween()
+	for k in 6:
+		var off := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * strength * (1.0 - k / 6.0)
+		tw.tween_property(camera, "position", base + off, 0.035)
+	tw.tween_property(camera, "position", base, 0.05)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	# Las piezas de la bandeja flotan suavemente y el borde de neón late
+	for i in 3:
+		if piece_nodes[i] != null and i != drag_idx:
+			(piece_nodes[i] as Node3D).position.y = 0.2 + sin(_time * 2.4 + i * 1.3) * 0.06
+	var pulse := 1.3 + 0.35 * sin(_time * 3.0)
+	for bar in neon_border:
+		(bar.material_override as StandardMaterial3D).albedo_color = Color(Neon.NEON.r * pulse, Neon.NEON.g * pulse, Neon.NEON.b * pulse)
 
 
 func _update_hud() -> void:

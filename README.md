@@ -3,7 +3,7 @@
 Juego para Android hecho con **Godot 4.7** (renderizador Compatibility).
 Dos modos independientes:
 
-- **Bloques**: rompecabezas en un tablero de 8 × 8 en la playa. Se arrastran
+- **Bloques**: rompecabezas en un tablero de 8 × 8 con estilo neón morado. Se arrastran
   piezas desde la bandeja (un toque las gira 90°) y se limpian filas y
   columnas completas.
 - **Ritmo**: Tuanis avanza solo al compás de la música por la selva. Tocar la
@@ -50,6 +50,7 @@ decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 | `scripts/main_menu.gd` | Menú principal |
 | `scripts/blocks_logic.gd` | Reglas de Bloques (sin gráficos) |
 | `scripts/blocks_mode.gd` | Escena 3D de Bloques, arrastre y efectos |
+| `scripts/neon.gd` | Estilo neón: bloques biselados, cuadrícula, resplandores |
 | `scripts/rhythm_sim.gd` | Física de Ritmo (sin gráficos) |
 | `scripts/rhythm_level.gd` | Nivel "Selva Tuanis" en texto |
 | `scripts/rhythm_mode.gd` | Escena 3D de Ritmo, música y reinicios |
