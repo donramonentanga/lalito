@@ -1,5 +1,5 @@
 extends Node3D
-## El abuelo: viejito campesino, personaje del menú y del modo Ritmo.
+## Lalito: el abuelo campesino, personaje del menú y del modo Ritmo.
 ## Hecho con figuras básicas. Mira hacia +Z; el origen está en los pies.
 ## Alto total con sombrero: unos 1,15 unidades.
 ## Tiene la misma interfaz que la bola Tuanis: roll(), squash(), cheer(), set_mood().

@@ -54,7 +54,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	music.stream = GameData.get_music()
-	hud.set_message("")
+	hud.set_message("¡Vamos, Lalito!")
+	get_tree().create_timer(1.6).timeout.connect(_clear_message)
 	_start_attempt()
 
 
@@ -264,6 +265,11 @@ func _fit_camera() -> void:
 
 # ------------------------------------------------------------------ Partida
 
+func _clear_message() -> void:
+	if is_instance_valid(hud):
+		hud.set_message("")
+
+
 func _start_attempt() -> void:
 	attempt += 1
 	GameData.add_attempt()
@@ -368,6 +374,6 @@ func _win() -> void:
 	hud.set_score("100 %")
 	hud.set_progress(100)
 	GameData.submit_rhythm(100, true)
-	Mk.float_text(self, "¡Lo lograste!", tuanis.position + Vector3(0, 1.4, 1), Color(1, 0.95, 0.4), 150)
+	Mk.float_text(self, "¡Lo lograste, Lalito!", tuanis.position + Vector3(0, 1.4, 1), Color(1, 0.95, 0.4), 150)
 	await get_tree().create_timer(1.6).timeout
 	hud.show_game_over("¡Nivel completado!", "%d intentos" % attempt, "Total de intentos: %d" % GameData.rhythm_attempts)

@@ -61,6 +61,7 @@ func _ready() -> void:
 	svc.custom_minimum_size = Vector2(0, 300)
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(svc)
+	col.add_child(Mk.label("¡Hola! Soy Lalito", 34, Color(1.0, 0.85, 0.3), 8))
 	var sv := SubViewport.new()
 	sv.own_world_3d = true
 	sv.transparent_bg = true
