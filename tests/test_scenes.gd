@@ -41,10 +41,10 @@ func _run() -> void:
 			var shape = blocks.pieces[i]
 			if shape == null:
 				continue
-			for r in 8:
+			for r in blocks.rows:
 				for c in 8:
 					if not placed and blocks.logic.can_place(shape, c, r):
-						blocks._place(i, Vector2i(c, r))
+						blocks._place(i, Vector2i(c, blocks.logic.drop_row(shape, c, r)))
 						placed = true
 			if placed:
 				break

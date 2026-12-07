@@ -73,6 +73,21 @@ func test_blocks() -> void:
 	res = L.place([Vector2i(0, 0)], 7, 7, 1)
 	check(res.cascades == 2 and res.lines == 2, "cascada: la caída completa otra fila (%d pasos, %d líneas)" % [res.cascades, res.lines])
 	check(L.is_empty(), "tras la cascada el tablero queda vacío")
+	# Soltar una pieza: baja entera hasta el fondo o hasta chocar
+	L.reset()
+	var dom: Array = [Vector2i(0, 0), Vector2i(1, 0)]
+	check(L.drop_row(dom, 3, 0) == 7, "una pieza soltada arriba cae hasta la última fila")
+	L.grid[7 * 8 + 4] = 1
+	check(L.drop_row(dom, 3, 0) == 6, "se detiene encima de un bloque")
+	# Tablero más alto (8 columnas × 11 filas)
+	L.set_rows(11)
+	check(L.grid.size() == 88, "tablero de 8 × 11")
+	check(L.can_place([Vector2i(0, 0)], 0, 10) and not L.can_place([Vector2i(0, 0)], 0, 11), "límites con 11 filas")
+	for r in 10:
+		L.grid[r * 8 + 4] = 1
+	res = L.place([Vector2i(0, 0)], 4, 10, 1)
+	check(res.lines == 1 and res.cleared.size() == 11, "una columna de 11 se limpia al completarla")
+	L.set_rows(8)
 	# Girar piezas
 	var dom_h: Array = [Vector2i(0, 0), Vector2i(1, 0)]
 	var rot: Array = Logic.rotate_shape(dom_h)

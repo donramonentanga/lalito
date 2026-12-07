@@ -2,7 +2,8 @@ extends RefCounted
 ## Lógica pura del modo Bloques (sin gráficos), para poder probarla aparte.
 ## Tablero de 8 × 8. Cada pieza es una lista de celdas Vector2i(columna, fila).
 
-const SIZE := 8
+const SIZE := 8          # columnas (ancho del tablero)
+var ROWS := 8            # filas: el modo Bloques las ajusta al alto de la pantalla
 
 const SHAPES := [
 	# 1 a 5 en línea
@@ -60,9 +61,15 @@ func _init() -> void:
 	reset()
 
 
+## Cambia el número de filas (se usa antes de empezar la partida).
+func set_rows(rows: int) -> void:
+	ROWS = rows
+	reset()
+
+
 func reset() -> void:
 	grid = PackedInt32Array()
-	grid.resize(SIZE * SIZE)
+	grid.resize(SIZE * ROWS)
 	grid.fill(-1)
 	streak = 0
 	score = 0
@@ -85,7 +92,7 @@ func can_place(shape: Array, c: int, r: int) -> bool:
 	for p: Vector2i in shape:
 		var x := c + p.x
 		var y := r + p.y
-		if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+		if x < 0 or y < 0 or x >= SIZE or y >= ROWS:
 			return false
 		if grid[y * SIZE + x] != -1:
 			return false
@@ -112,7 +119,7 @@ func fits_any_rotation(shape: Array) -> bool:
 
 
 func fits_anywhere(shape: Array) -> bool:
-	for r in SIZE:
+	for r in ROWS:
 		for c in SIZE:
 			if can_place(shape, c, r):
 				return true
@@ -123,7 +130,7 @@ func fits_anywhere(shape: Array) -> bool:
 func _full_lines() -> Array:
 	var rows: Array[int] = []
 	var cols: Array[int] = []
-	for y in SIZE:
+	for y in ROWS:
 		var full := true
 		for x in SIZE:
 			if grid[y * SIZE + x] == -1:
@@ -133,7 +140,7 @@ func _full_lines() -> Array:
 			rows.append(y)
 	for x in SIZE:
 		var full := true
-		for y in SIZE:
+		for y in ROWS:
 			if grid[y * SIZE + x] == -1:
 				full = false
 				break
@@ -142,13 +149,14 @@ func _full_lines() -> Array:
 	return [rows, cols]
 
 
-## Hace caer los bloques de cada columna hasta el fondo (fila 7).
+## Hace caer los bloques de cada columna hasta el fondo (la última fila),
+## para que no queden "flotando" después de limpiar una línea.
 ## Devuelve los movimientos como pares [desde, hasta] (Vector2i columna, fila).
 func apply_gravity() -> Array:
 	var moves := []
 	for x in SIZE:
-		var w := SIZE - 1
-		for y in range(SIZE - 1, -1, -1):
+		var w := ROWS - 1
+		for y in range(ROWS - 1, -1, -1):
 			var v := grid[y * SIZE + x]
 			if v == -1:
 				continue
@@ -160,7 +168,18 @@ func apply_gravity() -> Array:
 	return moves
 
 
-## Coloca la pieza y limpia filas y columnas completas.
+## Fila donde aterriza la pieza si se suelta en (c, r): baja entera, sin
+## romperse, hasta que choca con el fondo o con otro bloque (como al dejarla caer).
+func drop_row(shape: Array, c: int, r: int) -> int:
+	if not can_place(shape, c, r):
+		return -1
+	var y := r
+	while can_place(shape, c, y + 1):
+		y += 1
+	return y
+
+
+## Coloca la pieza (ya en su fila de aterrizaje) y limpia filas y columnas completas.
 ## Después de limpiar, los bloques de arriba caen al fondo; si al caer se
 ## completan más líneas, también se limpian (cascada).
 ## Devuelve {rows, cols, cleared, points, streak, lines, steps}; cada paso de
@@ -189,7 +208,7 @@ func place(shape: Array, c: int, r: int, color: int) -> Dictionary:
 					seen[k] = true
 					cleared.append(k)
 		for x in cols:
-			for y in SIZE:
+			for y in ROWS:
 				var k := Vector2i(x, y)
 				if not seen.has(k):
 					seen[k] = true
@@ -227,7 +246,7 @@ func preview_clear(shape: Array, c: int, r: int) -> Array[Vector2i]:
 	for p: Vector2i in shape:
 		g[(r + p.y) * SIZE + (c + p.x)] = 99
 	var out: Array[Vector2i] = []
-	for y in SIZE:
+	for y in ROWS:
 		var full := true
 		for x in SIZE:
 			if g[y * SIZE + x] == -1:
@@ -238,12 +257,12 @@ func preview_clear(shape: Array, c: int, r: int) -> Array[Vector2i]:
 				out.append(Vector2i(x, y))
 	for x in SIZE:
 		var full := true
-		for y in SIZE:
+		for y in ROWS:
 			if g[y * SIZE + x] == -1:
 				full = false
 				break
 		if full:
-			for y in SIZE:
+			for y in ROWS:
 				out.append(Vector2i(x, y))
 	return out
 

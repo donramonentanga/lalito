@@ -1,5 +1,5 @@
 extends Node3D
-## Modo Bloques: rompecabezas de 8 × 8 con fondo azul de neón y bloques de colores.
+## Modo Bloques: rompecabezas de 8 columnas (8 a 16 filas según la pantalla) con fondo azul de neón y bloques de colores.
 ## Se arrastran piezas desde la bandeja; las filas y columnas llenas se limpian.
 
 const Mk = preload("res://scripts/mk.gd")
@@ -11,7 +11,6 @@ const Neon = preload("res://scripts/neon.gd")
 const SIZE := 8
 const CELL := 1.0
 const BLOCK_SIZE := Vector3(0.9, 0.5, 0.9)
-const TRAY_Z := 6.5
 const TRAY_X := [-2.95, 0.0, 2.95]
 const TRAY_SCALE := 0.6
 const DRAG_Y := 1.0
@@ -31,9 +30,12 @@ var drag_idx := -1
 var press_pos := Vector2.ZERO
 var moved := false
 var ghost_nodes: Array[MeshInstance3D] = []
-var ghost_cell = null                # Vector2i o null
+var ghost_cell = null                # Vector2i o null (donde aterriza)
+var drag_row := 0                    # fila bajo el dedo al soltar (de ahí cae)
 var highlighted: Array[Vector2i] = []
 var game_over := false
+var rows := 8                        # filas del tablero (según el alto de la pantalla)
+var tray_z := 6.5
 var neon_border: Array[MeshInstance3D] = []
 var _time := 0.0
 
@@ -47,7 +49,8 @@ var sfx_over: AudioStreamPlayer
 func _ready() -> void:
 	GameData.set_orientation(false)
 	get_tree().paused = false
-	block_nodes.resize(SIZE * SIZE)
+	_choose_rows()
+	block_nodes.resize(SIZE * rows)
 	_build_scene()
 	_build_audio()
 	hud = Hud.new()
@@ -107,20 +110,20 @@ func _build_scene() -> void:
 	halo.position = Vector3(0, -0.55, 0)
 	add_child(halo)
 	var halo2 := Neon.glow_disc(4.5, Color(0.3, 0.7, 1.0))
-	halo2.position = Vector3(0, -0.55, TRAY_Z)
+	halo2.position = Vector3(0, -0.55, tray_z)
 	add_child(halo2)
 
 	# Tablero oscuro con borde de neón
-	add_child(Mk.box(Vector3(8.7, 0.4, 8.7), Color(0.02, 0.06, 0.26), Vector3(0, -0.2, 0)))
-	for r in SIZE:
+	add_child(Mk.box(Vector3(8.7, 0.4, rows + 0.7), Color(0.02, 0.06, 0.26), Vector3(0, -0.2, 0)))
+	for r in rows:
 		for c in SIZE:
 			var shade := 1.0 if (r + c) % 2 == 0 else 0.88
 			var tile := Mk.box(Vector3(0.92, 0.04, 0.92), Color(0.06 * shade, 0.16 * shade, 0.5 * shade), _cell_pos(c, r, 0.02))
 			add_child(tile)
-	_add_neon_frame(Vector3(0, 0, 0), 8.9, 8.9)
+	_add_neon_frame(Vector3(0, 0, 0), 8.9, rows + 0.9)
 	# Bandeja
-	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.02, 0.06, 0.26), Vector3(0, -0.35, TRAY_Z)))
-	_add_neon_frame(Vector3(0, -0.22, TRAY_Z), 8.9, 3.0)
+	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.02, 0.06, 0.26), Vector3(0, -0.35, tray_z)))
+	_add_neon_frame(Vector3(0, -0.22, tray_z), 8.9, 3.0)
 
 	# Fantasmas (vista previa de dónde cae la pieza)
 	for i in 9:
@@ -130,14 +133,29 @@ func _build_scene() -> void:
 		ghost_nodes.append(g)
 
 
+const HUD_PX := 24.0                    # solo un margen: el marcador va encima del tablero
+const VIEW_W := 9.25
+
+
+## Elige cuántas filas tiene el tablero para que llene el alto de la pantalla
+## (8 columnas siempre; de 8 a 16 filas según el celular).
+func _choose_rows() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var ppu := vp.x / VIEW_W                  # píxeles por unidad
+	var avail := (vp.y - HUD_PX) / ppu - 3.0 - 0.3 - 0.9 - 0.4
+	rows = clampi(int(floor(avail)), 8, 16)
+	logic.set_rows(rows)
+	tray_z = (rows + 0.9) * 0.5 + 0.3 + 1.5
+
+
 ## Ajusta la cámara: tablero y bandeja a todo lo ancho, debajo del marcador.
 func _fit_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var hud_px := 210.0                     # alto del marcador (en píxeles del lienzo)
-	var z_top := -4.62                      # borde de arriba del tablero
-	var z_bottom := TRAY_Z + 1.6            # borde de abajo de la bandeja
+	var hud_px := HUD_PX                    # alto del marcador (en píxeles del lienzo)
+	var z_top := -(rows + 0.9) * 0.5 - 0.05 # borde de arriba del tablero
+	var z_bottom := tray_z + 1.6            # borde de abajo de la bandeja
 	var content_h := z_bottom - z_top
-	var size := 9.25                        # ancho visible: el tablero llena la pantalla
+	var size := VIEW_W                      # ancho visible: el tablero llena la pantalla
 	var avail_px := maxf(vp.y - hud_px, 100.0)
 	if content_h * vp.x / avail_px > size:
 		size = content_h * vp.x / avail_px  # pantalla baja: se achica para que quepa
@@ -145,7 +163,7 @@ func _fit_camera() -> void:
 	var wpp := size / vp.x                  # unidades del mundo por píxel
 	var visible_h := vp.y * wpp
 	var extra := maxf(0.0, visible_h - hud_px * wpp - content_h)
-	var screen_top := z_top - hud_px * wpp - extra * 0.2
+	var screen_top := z_top - hud_px * wpp - extra * 0.5
 	camera.position = Vector3(0, 30.0, screen_top + visible_h * 0.5)
 
 
@@ -177,7 +195,7 @@ func _player(stream: AudioStream) -> AudioStreamPlayer:
 
 
 func _cell_pos(c: int, r: int, y := 0.28) -> Vector3:
-	return Vector3((c - 3.5) * CELL, y, (r - 3.5) * CELL)
+	return Vector3((c - 3.5) * CELL, y, (r - (rows - 1) * 0.5) * CELL)
 
 
 func _make_block(color: Color) -> Node3D:
@@ -219,7 +237,7 @@ func _refill_tray() -> void:
 		var node := _make_piece_node(pieces[i], COLORS[piece_colors[i]])
 		add_child(node)
 		node.scale = Vector3.ONE * TRAY_SCALE
-		node.position = Vector3(TRAY_X[i] + 12.0, 0.2, TRAY_Z)
+		node.position = Vector3(TRAY_X[i] + 12.0, 0.2, tray_z)
 		var tw := node.create_tween()
 		tw.tween_property(node, "position:x", TRAY_X[i], 0.35).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		piece_nodes[i] = node
@@ -243,7 +261,7 @@ func _rotate_piece(i: int) -> void:
 
 
 func _tray_pos(i: int) -> Vector3:
-	return Vector3(TRAY_X[i], 0.2, TRAY_Z)
+	return Vector3(TRAY_X[i], 0.2, tray_z)
 
 
 # ------------------------------------------------------------------ Entrada
@@ -276,7 +294,7 @@ func _try_pick(pos: Vector2) -> void:
 	for i in 3:
 		if pieces[i] == null:
 			continue
-		var d := Vector2(p.x - TRAY_X[i], p.z - TRAY_Z).length()
+		var d := Vector2(p.x - TRAY_X[i], p.z - tray_z).length()
 		if d < best_d:
 			best_d = d
 			best = i
@@ -304,9 +322,12 @@ func _move_drag(pos: Vector2) -> void:
 	var shape: Array = pieces[drag_idx]
 	var sz := Logic.shape_size(shape)
 	var col := int(round(p.x - (sz.x - 1) * 0.5 + 3.5))
-	var row := int(round(p.z - (sz.y - 1) * 0.5 + 3.5))
-	if logic.can_place(shape, col, row):
-		ghost_cell = Vector2i(col, row)
+	var row := int(round(p.z - (sz.y - 1) * 0.5 + (rows - 1) * 0.5))
+	# La pieza cae hasta el fondo: la vista previa muestra dónde aterriza
+	var land := logic.drop_row(shape, col, row)
+	drag_row = row
+	if land >= 0:
+		ghost_cell = Vector2i(col, land)
 	else:
 		ghost_cell = null
 	_update_ghost()
@@ -378,11 +399,14 @@ func _place(i: int, cell: Vector2i) -> void:
 	for p: Vector2i in shape:
 		var b := _make_block(color)
 		var target := _cell_pos(cell.x + p.x, cell.y + p.y)
-		b.position = target + Vector3(0, 1.4, 0)
+		# Cae desde donde la soltó el dedo hasta el fondo (o hasta chocar)
+		var from_row := mini(drag_row, cell.y)
+		b.position = _cell_pos(cell.x + p.x, from_row + p.y, 0.6)
 		add_child(b)
 		_set_hot(b, true)
 		var tw := b.create_tween()
-		tw.tween_property(b, "position:y", target.y, 0.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		var fall_t := 0.08 + 0.035 * (cell.y - from_row)
+		tw.tween_property(b, "position", target, fall_t).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tw.tween_property(b, "scale", Vector3(1.12, 0.7, 1.12), 0.05)
 		tw.tween_property(b, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_set_hot.bind(b, false)).set_delay(0.05)
@@ -493,14 +517,14 @@ func _light_trail(pos: Vector3, color: Color) -> void:
 
 
 ## Haz de luz que barre las filas y columnas que se limpian.
-func _line_beams(rows: Array, cols: Array, start := 0.0) -> void:
+func _line_beams(row_list: Array, cols: Array, start := 0.0) -> void:
 	if start > 0.0:
-		get_tree().create_timer(start).timeout.connect(_line_beams.bind(rows, cols, 0.0))
+		get_tree().create_timer(start).timeout.connect(_line_beams.bind(row_list, cols, 0.0))
 		return
-	for r in rows:
-		_beam(Vector3(0, 0.55, (r - 3.5) * CELL), Vector3(8.6, 0.12, 0.95))
+	for r in row_list:
+		_beam(Vector3(0, 0.55, (r - (rows - 1) * 0.5) * CELL), Vector3(8.6, 0.12, 0.95))
 	for c in cols:
-		_beam(Vector3((c - 3.5) * CELL, 0.55, 0), Vector3(0.95, 0.12, 8.6))
+		_beam(Vector3((c - 3.5) * CELL, 0.55, 0), Vector3(0.95, 0.12, rows + 0.6))
 
 
 func _beam(pos: Vector3, size: Vector3) -> void:

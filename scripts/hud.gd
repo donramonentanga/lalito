@@ -12,6 +12,7 @@ var center_label: Label
 var progress: ProgressBar
 var pause_btn: Button
 var bar: HBoxContainer
+var top: MarginContainer
 var _pause_layer: CenterContainer
 var _over_layer: CenterContainer
 var _over_title: Label
@@ -28,7 +29,7 @@ func _ready() -> void:
 	add_child(root)
 
 	# Barra superior
-	var top := MarginContainer.new()
+	top = MarginContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right"]:
@@ -155,9 +156,12 @@ func _show_layer(l: CenterContainer, v: bool) -> void:
 func center_score() -> void:
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score_label.add_theme_font_size_override("font_size", 72)
+	score_label.add_theme_font_size_override("font_size", 60)
+	info_label.add_theme_font_size_override("font_size", 26)
+	top.add_theme_constant_override("margin_top", 12)
+	pause_btn.custom_minimum_size = Vector2(84, 84)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(96, 0)
+	spacer.custom_minimum_size = Vector2(84, 0)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(spacer)
 	bar.move_child(spacer, 0)

@@ -16,10 +16,10 @@ func _run() -> void:
 			var s = b.pieces[i]
 			if s == null or placed:
 				continue
-			for r in range(7, -1, -1):
+			for r in range(b.rows - 1, -1, -1):
 				for c in 8:
 					if not placed and b.logic.can_place(s, c, r):
-						b._place(i, Vector2i(c, r))
+						b._place(i, Vector2i(c, b.logic.drop_row(s, c, r)))
 						placed = true
 		n += 1
 		for k in 40:
@@ -33,5 +33,5 @@ func _run() -> void:
 			break
 	for k in 10:
 		await process_frame
-	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/neon1.png")
+	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/b_720x1280.png")
 	quit()
