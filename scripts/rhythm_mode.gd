@@ -9,6 +9,7 @@ const Sim = preload("res://scripts/rhythm_sim.gd")
 const Level = preload("res://scripts/rhythm_level.gd")
 const Tuanis = preload("res://scripts/tuanis.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Neon = preload("res://scripts/neon.gd")
 
 const DT := 1.0 / 120.0
 const BEAT := 60.0 / Synth.BPM
@@ -33,6 +34,8 @@ var attempt := 0
 var elapsed := 0.0
 var state := "loading"     # loading, playing, crashed, won
 var best_this_session := 0
+var neon_sun: MeshInstance3D
+var grid_floor: MeshInstance3D
 
 
 func _ready() -> void:
@@ -68,28 +71,37 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ Escena
 
 func _build_scene() -> void:
-	var env := Mk.world(self, Color(0.22, 0.13, 0.45), Color(1.0, 0.58, 0.42), Color(0.2, 0.1, 0.25), Vector3(-35, -60, 0))
+	var env := Mk.world(self, Color(0.04, 0.01, 0.12), Color(0.55, 0.14, 0.62), Color(0.04, 0.01, 0.1), Vector3(-35, -60, 0))
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.55, 0.5)
-	env.fog_density = 0.012
+	env.fog_light_color = Color(0.38, 0.1, 0.52)
+	env.fog_density = 0.016
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	# Sol de neón al fondo y cuadrícula luminosa bajo el camino
+	neon_sun = Neon.glow_disc(16.0, Color(1.0, 0.3, 0.7))
+	neon_sun.rotation.x = PI * 0.5
+	neon_sun.position = Vector3(0, 7.0, -50)
+	add_child(neon_sun)
+	grid_floor = Neon.grid_floor(240.0, 120.0)
+	grid_floor.position = Vector3(0, -2.5, -20)
+	add_child(grid_floor)
 
 	camera = Camera3D.new()
 	add_child(camera)
 	camera.rotation_degrees = Vector3(-8, 0, 0)
 
-	block_mat = StandardMaterial3D.new()
-	block_mat.albedo_color = Color(0.42, 0.3, 0.85)
-	block_mat.emission_enabled = true
-	block_mat.emission = Color(0.55, 0.4, 1.0)
-	block_mat.roughness = 0.5
+	block_mat = Neon._vc_material(Color.WHITE)
 	spike_mat = StandardMaterial3D.new()
 	spike_mat.albedo_color = Color(1.0, 0.3, 0.45)
 	spike_mat.emission_enabled = true
 	spike_mat.emission = Color(1.0, 0.25, 0.4)
 	beat_mat = StandardMaterial3D.new()
-	beat_mat.albedo_color = Color(0.9, 1.0, 0.5)
+	beat_mat.albedo_color = Color(0.85, 0.6, 1.0)
 	beat_mat.emission_enabled = true
-	beat_mat.emission = Color(0.9, 1.0, 0.4)
+	beat_mat.emission = Color(0.85, 0.55, 1.0)
 
 	var n := sim.length
 	# Suelo por tramos (los huecos quedan vacíos)
@@ -112,10 +124,6 @@ func _build_scene() -> void:
 			m.position = Vector3(b, 0.01, 0)
 			add_child(m)
 	# Bloques y púas
-	var block_mesh := BoxMesh.new()
-	block_mesh.size = Vector3(1.0, 1.0, 1.6)
-	var cap_mesh := BoxMesh.new()
-	cap_mesh.size = Vector3(0.8, 0.04, 1.3)
 	var spike_mesh := CylinderMesh.new()
 	spike_mesh.top_radius = 0.0
 	spike_mesh.bottom_radius = 0.36
@@ -126,15 +134,11 @@ func _build_scene() -> void:
 			var ch := sim.char_at(col, lv)
 			if ch == "#":
 				var b := MeshInstance3D.new()
-				b.mesh = block_mesh
+				b.mesh = Neon.block_mesh(Color(0.55, 0.3, 1.0))
 				b.material_override = block_mat
+				b.scale = Vector3(1.0 / 0.92, 1.0 / 0.44, 1.6 / 0.92)
 				b.position = Vector3(col + 0.5, lv + 0.5, 0)
 				add_child(b)
-				var cap := MeshInstance3D.new()
-				cap.mesh = cap_mesh
-				cap.material_override = beat_mat
-				cap.position = Vector3(col + 0.5, lv + 1.0, 0)
-				add_child(cap)
 			elif ch == "^":
 				for dz in [-0.45, 0.45]:
 					var s := MeshInstance3D.new()
@@ -148,11 +152,11 @@ func _build_scene() -> void:
 	rng.seed = 11
 	var x := -15.0
 	while x < n + 40:
-		add_child(Mk.jungle_tree(Vector3(x, -0.5, rng.randf_range(-5.5, -9.0)), rng.randf_range(0.9, 1.6)))
+		add_child(_neon_tree(Vector3(x, -0.5, rng.randf_range(-5.5, -9.0)), rng.randf_range(0.9, 1.6)))
 		x += rng.randf_range(2.5, 5.0)
 	x = -20.0
 	while x < n + 60:
-		var hill := Mk.sphere(rng.randf_range(7, 12), Color(0.35, 0.2, 0.45), Vector3(x, -3.0, rng.randf_range(-28, -36)), 1.0)
+		var hill := Mk.sphere(rng.randf_range(7, 12), Color(0.17, 0.05, 0.33), Vector3(x, -3.0, rng.randf_range(-28, -36)), 1.0)
 		add_child(hill)
 		x += rng.randf_range(9, 15)
 	# Fondo del abismo
@@ -172,7 +176,7 @@ func _build_scene() -> void:
 	title.text = Level.NAME
 	title.font_size = 140
 	title.outline_size = 28
-	title.modulate = Color(1, 0.9, 0.5)
+	title.modulate = Color(0.85, 0.65, 1.0)
 	title.position = Vector3(8, 3.8, -1.5)
 	add_child(title)
 
@@ -186,7 +190,7 @@ func _build_scene() -> void:
 	var pm := SphereMesh.new()
 	pm.radius = 0.09
 	pm.height = 0.18
-	pm.material = Mk.mat(Color(1, 0.9, 0.35), 0.5, 1.2)
+	pm.material = Mk.mat(Color(0.85, 0.6, 1.0), 0.5, 1.5)
 	trail.mesh = pm
 	trail.direction = Vector3(-1, 0.3, 0)
 	trail.spread = 25.0
@@ -201,8 +205,25 @@ func _build_scene() -> void:
 func _add_floor(a: int, b: int) -> void:
 	var length := float(b - a)
 	var cx := a + length * 0.5
-	add_child(Mk.box(Vector3(length, 1.0, 3.0), Color(0.36, 0.22, 0.16), Vector3(cx, -0.5, 0)))
-	add_child(Mk.box(Vector3(length, 0.14, 3.06), Color(0.25, 0.68, 0.35), Vector3(cx, -0.05, 0)))
+	add_child(Mk.box(Vector3(length, 1.0, 3.0), Color(0.08, 0.03, 0.2), Vector3(cx, -0.5, 0)))
+	add_child(Mk.box(Vector3(length, 0.14, 3.06), Color(0.26, 0.12, 0.52), Vector3(cx, -0.05, 0)))
+	var edge := Neon.light_box(Vector3(length, 0.07, 0.07), Color(1.3, 0.9, 1.7))
+	edge.position = Vector3(cx, 0.03, 1.55)
+	add_child(edge)
+
+
+## Árbol oscuro con punta brillante (silueta de neón).
+func _neon_tree(pos: Vector3, scale_f: float) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.scale = Vector3.ONE * scale_f
+	root.add_child(Mk.cylinder(0.15, 0.25, 2.0, Color(0.1, 0.04, 0.2), Vector3(0, 1.0, 0)))
+	root.add_child(Mk.cylinder(0.0, 1.3, 2.4, Color(0.18, 0.07, 0.36), Vector3(0, 2.7, 0)))
+	root.add_child(Mk.cylinder(0.0, 1.0, 1.9, Color(0.24, 0.1, 0.46), Vector3(0, 3.6, 0)))
+	var tip := Neon.light_box(Vector3(0.14, 0.14, 0.14), Color(1.4, 0.8, 1.8))
+	tip.position = Vector3(0, 4.6, 0)
+	root.add_child(tip)
+	return root
 
 
 func _build_audio() -> void:
@@ -280,7 +301,8 @@ func _process(delta: float) -> void:
 	# Pulso de luz al compás
 	var phase := fmod(elapsed, BEAT) / BEAT
 	var pulse := exp(-phase * 5.0)
-	block_mat.emission_energy_multiplier = 0.15 + 0.55 * pulse
+	var k := 0.95 + 0.55 * pulse
+	block_mat.albedo_color = Color(k, k, k)
 	beat_mat.emission_energy_multiplier = 0.3 + 1.2 * pulse
 	spike_mat.emission_energy_multiplier = 0.2 + 0.4 * pulse
 	if state == "playing":
@@ -296,6 +318,8 @@ func _sync_visuals(delta: float) -> void:
 	tuanis.roll(spin * (2.0 if not sim.grounded else 1.0), true)
 	trail.position = tuanis.position + Vector3(-0.3, -0.2, 0)
 	camera.position = Vector3(sim.x + 4.5, 3.4, 12.0)
+	neon_sun.position.x = sim.x + 8.0
+	grid_floor.position.x = snappedf(sim.x, 2.0)
 
 
 func _crash() -> void:

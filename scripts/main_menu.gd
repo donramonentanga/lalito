@@ -16,8 +16,8 @@ func _ready() -> void:
 
 	# Fondo con degradado
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.16, 0.1, 0.38))
-	grad.set_color(1, Color(1.0, 0.5, 0.4))
+	grad.set_color(0, Color(0.05, 0.02, 0.14))
+	grad.set_color(1, Color(0.36, 0.1, 0.56))
 	var gt := GradientTexture2D.new()
 	gt.gradient = grad
 	gt.fill_from = Vector2(0, 0)
@@ -28,6 +28,20 @@ func _ready() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	# Cuadrícula de neón en la mitad de abajo
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for k in 64:
+		for w in 2:
+			img.set_pixel(k, w, Color(0.75, 0.45, 1.0, 0.35))
+			img.set_pixel(w, k, Color(0.75, 0.45, 1.0, 0.35))
+	var grid := TextureRect.new()
+	grid.texture = ImageTexture.create_from_image(img)
+	grid.stretch_mode = TextureRect.STRETCH_TILE
+	grid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grid.anchor_top = 0.55
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grid)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -39,7 +53,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
 
-	col.add_child(Mk.label("Tuanis Ball 3D", 84, Color(1, 0.92, 0.45), 16))
+	col.add_child(Mk.label("Tuanis Ball 3D", 84, Color(0.88, 0.7, 1.0), 16))
 
 	# Vista 3D de Tuanis
 	var svc := SubViewportContainer.new()
@@ -68,18 +82,18 @@ func _ready() -> void:
 	sv.add_child(cam)
 	_tuanis = Tuanis.new(0.85)
 	sv.add_child(_tuanis)
-	var block := Mk.box(Vector3(0.7, 0.7, 0.7), Color(1.0, 0.6, 0.2), Vector3(-1.7, -0.55, -0.6))
+	var block := Mk.box(Vector3(0.7, 0.7, 0.7), Color(0.6, 0.35, 1.0), Vector3(-1.7, -0.55, -0.6))
 	block.rotation.y = 0.5
 	sv.add_child(block)
-	var spike := Mk.cylinder(0.0, 0.35, 0.8, Color(1.0, 0.3, 0.45), Vector3(1.7, -0.5, -0.6))
+	var spike := Mk.cylinder(0.0, 0.35, 0.8, Color(0.95, 0.3, 0.8), Vector3(1.7, -0.5, -0.6))
 	sv.add_child(spike)
 
-	var b1 := Mk.button("Bloques", Color(0.95, 0.55, 0.2), 48)
+	var b1 := Mk.button("Bloques", Color(0.55, 0.3, 0.95), 48)
 	b1.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/blocks.tscn"))
 	col.add_child(_centered(b1))
 	col.add_child(Mk.label("Rompecabezas · Récord %d" % GameData.best_blocks, 28, Color(1, 1, 1, 0.9), 6))
 
-	var b2 := Mk.button("Ritmo", Color(0.55, 0.35, 0.95), 48)
+	var b2 := Mk.button("Ritmo", Color(0.86, 0.28, 0.78), 48)
 	b2.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/rhythm.tscn"))
 	col.add_child(_centered(b2))
 	var rtxt := "Saltos y música · Mejor %d %%" % GameData.best_rhythm
@@ -87,7 +101,7 @@ func _ready() -> void:
 		rtxt = "Saltos y música · ¡Completado!"
 	col.add_child(Mk.label(rtxt, 28, Color(1, 1, 1, 0.9), 6))
 
-	_sound_btn = Mk.button("", Color(0.2, 0.2, 0.35, 0.8), 30, Vector2(300, 80))
+	_sound_btn = Mk.button("", Color(0.22, 0.1, 0.42, 0.9), 30, Vector2(300, 80))
 	_sound_btn.pressed.connect(func():
 		GameData.toggle_sound()
 		_update_sound())
