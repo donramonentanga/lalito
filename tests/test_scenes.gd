@@ -71,5 +71,16 @@ func _run() -> void:
 	print("  intentos: %d, estado: %s, x: %.1f" % [rhythm.attempt, rhythm.state, rhythm.sim.x])
 	rhythm.queue_free()
 	await process_frame
+	print("Menú principal y logros")
+	for path in ["res://scenes/main_menu.tscn", "res://scenes/achievements.tscn"]:
+		var sc = load(path).instantiate()
+		root.add_child(sc)
+		for i in 90:
+			await process_frame
+		print("  abre bien: %s" % path)
+		sc.queue_free()
+		await process_frame
+	for path in ["res://scenes/blocks.tscn", "res://scenes/rhythm.tscn", "res://scenes/achievements.tscn", "res://scenes/main_menu.tscn"]:
+		print("  escena existe: %s %s" % [path, ResourceLoader.exists(path)])
 	print("FIN PRUEBA ESCENAS")
 	quit()

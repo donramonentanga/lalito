@@ -6,6 +6,7 @@ extends SceneTree
 const Logic = preload("res://scripts/blocks_logic.gd")
 const Sim = preload("res://scripts/rhythm_sim.gd")
 const Level = preload("res://scripts/rhythm_level.gd")
+const Ach = preload("res://scripts/achievements_data.gd")
 
 var failures := 0
 
@@ -13,6 +14,7 @@ var failures := 0
 func _init() -> void:
 	test_blocks()
 	test_rhythm()
+	test_achievements()
 	print("RESULTADO: %s" % ("OK" if failures == 0 else "%d FALLOS" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -117,6 +119,22 @@ func test_blocks() -> void:
 		if sz.x > 5 or sz.y > 5:
 			ok_shapes = false
 	check(ok_shapes, "las %d formas miden 5 × 5 o menos" % Logic.SHAPES.size())
+
+
+func test_achievements() -> void:
+	print("Logros")
+	var empty := {"best_blocks": 0, "best_rhythm": 0, "rhythm_completed": false, "rhythm_attempts": 0, "stats": {}}
+	check(Ach.unlocked_ids(empty).is_empty(), "sin jugar no hay logros")
+	check(Ach.progress(empty) == 0, "progreso 0 %")
+	var full := {"best_blocks": 6000, "best_rhythm": 100, "rhythm_completed": true, "rhythm_attempts": 30,
+		"stats": {"blocks_games": 3, "lines": 20, "best_combo": 3, "cascades": 1}}
+	check(Ach.unlocked_ids(full).size() == Ach.LIST.size(), "todo desbloqueado con récords altos")
+	check(Ach.block_stars(full) == 3 and Ach.rhythm_stars(full) == 3, "3 + 3 estrellas")
+	check(Ach.progress(full) == 100, "progreso 100 %")
+	var mid := {"best_blocks": 1200, "best_rhythm": 40, "rhythm_completed": false, "rhythm_attempts": 2, "stats": {"blocks_games": 1, "lines": 1}}
+	var ids := Ach.unlocked_ids(mid)
+	check(ids.has("constructor") and not ids.has("maestro") and ids.has("primer_salto") and not ids.has("medio_camino"), "logros intermedios correctos (%s)" % str(ids))
+	check(Ach.block_stars(mid) == 1 and Ach.rhythm_stars(mid) == 1, "1 estrella en cada modo")
 
 
 func test_rhythm() -> void:

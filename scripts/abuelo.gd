@@ -25,8 +25,19 @@ var _arms: Array[Node3D] = []
 var _brows: Array[Node3D] = []
 var _phase := 0.0
 var in_air := false
-var waving := false
 var _time := 0.0
+## Animación actual: "run" (Ritmo), "idle" (respira), "wave" (saluda), "dance" (baila)
+var mode := "run"
+## Compatibilidad: waving = true equivale a mode = "wave"
+var waving: bool:
+	set(v):
+		mode = "wave" if v else "idle"
+	get:
+		return mode == "wave"
+var _eyes: Array[Node3D] = []
+var _head: Node3D
+var _blink_t := 2.0
+var _cheer_t := 0.0
 
 
 func _ready() -> void:
@@ -78,9 +89,15 @@ func _build() -> void:
 	body_root.add_child(head)
 	head.add_child(Mk.sphere(0.2, SKIN, Vector3.ZERO, 0.6))
 	head.add_child(Mk.sphere(0.06, NOSE, Vector3(0, -0.01, 0.2), 0.5))
+	_head = head
 	for sx in [-1.0, 1.0]:
-		head.add_child(Mk.sphere(0.032, Color.WHITE, Vector3(sx * 0.075, 0.05, 0.17), 0.3))
-		head.add_child(Mk.sphere(0.018, Color(0.1, 0.08, 0.12), Vector3(sx * 0.075, 0.05, 0.198), 0.2))
+		# Cada ojo en su propio nodo para poder parpadear
+		var eye := Node3D.new()
+		eye.position = Vector3(sx * 0.075, 0.05, 0.17)
+		head.add_child(eye)
+		eye.add_child(Mk.sphere(0.032, Color.WHITE, Vector3.ZERO, 0.3))
+		eye.add_child(Mk.sphere(0.018, Color(0.1, 0.08, 0.12), Vector3(0, 0, 0.028), 0.2))
+		_eyes.append(eye)
 		var brow := Mk.box(Vector3(0.09, 0.03, 0.04), WHITE_HAIR, Vector3(sx * 0.08, 0.11, 0.17))
 		head.add_child(brow)
 		_brows.append(brow)
@@ -110,16 +127,35 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _legs.is_empty():
 		return
-	if in_air:
+	_update_blink(delta)
+	if _cheer_t > 0.0:
+		_cheer_t -= delta
+	if in_air or _cheer_t > 0.0:
 		_legs[0].rotation.x = -0.9
 		_legs[1].rotation.x = 0.5
 		_arms[0].rotation.x = -2.6
 		_arms[1].rotation.x = -2.6
-	elif waving:
+	elif mode == "wave":
 		_legs[0].rotation.x = 0.0
 		_legs[1].rotation.x = 0.0
-		_arms[0].rotation.x = 0.0
+		_arms[0].rotation.x = sin(_time * 1.6) * 0.05
 		_arms[1].rotation.x = -2.5 + sin(_time * 6.0) * 0.35
+		_breathe()
+	elif mode == "idle":
+		_legs[0].rotation.x = 0.0
+		_legs[1].rotation.x = 0.0
+		_arms[0].rotation.x = sin(_time * 1.6) * 0.06
+		_arms[1].rotation.x = -sin(_time * 1.6) * 0.06
+		_breathe()
+	elif mode == "dance":
+		# Baile al ritmo (128 BPM): brazos alternados, balanceo y saltitos
+		var beat := _time * (128.0 / 60.0) * PI
+		_arms[0].rotation.x = -1.4 - sin(beat) * 1.0
+		_arms[1].rotation.x = -1.4 + sin(beat) * 1.0
+		_legs[0].rotation.x = maxf(0.0, sin(beat)) * 0.5
+		_legs[1].rotation.x = maxf(0.0, -sin(beat)) * 0.5
+		body_root.rotation.z = sin(beat) * 0.12
+		body_root.position.y = absf(sin(beat)) * 0.08
 	else:
 		var s := sin(_phase)
 		_legs[0].rotation.x = s * 0.8
@@ -128,6 +164,36 @@ func _process(delta: float) -> void:
 		_arms[1].rotation.x = s * 0.7
 		if body_root != null:
 			body_root.position.y = absf(cos(_phase)) * 0.04
+
+
+## Respiración: el pecho sube y baja muy poco.
+func _breathe() -> void:
+	if body_root == null:
+		return
+	var b := sin(_time * 2.2) * 0.018
+	body_root.scale = Vector3(1.0 - b * 0.4, 1.0 + b, 1.0 - b * 0.4)
+	body_root.position.y = 0.0
+	body_root.rotation.z = 0.0
+	if _head != null:
+		_head.rotation.z = sin(_time * 0.9) * 0.05
+
+
+## Parpadeo cada 2 a 5 segundos.
+func _update_blink(delta: float) -> void:
+	_blink_t -= delta
+	if _blink_t <= 0.0:
+		_blink_t = randf_range(2.0, 5.0)
+		for e in _eyes:
+			var tw := e.create_tween()
+			tw.tween_property(e, "scale:y", 0.1, 0.06)
+			tw.tween_property(e, "scale:y", 1.0, 0.08)
+
+
+## Cambia de animación ("idle", "wave", "dance", "run").
+func play(anim: String) -> void:
+	mode = anim
+	if body_root != null:
+		body_root.rotation.z = 0.0
 
 
 func squash(strength := 0.2) -> void:
@@ -142,13 +208,11 @@ func cheer() -> void:
 	if body_root == null:
 		return
 	set_mood("happy")
-	in_air = true
+	_cheer_t = 0.45
 	var tw := create_tween()
 	tw.tween_property(body_root, "position:y", 0.35, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(body_root, "position:y", 0.0, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_callback(func():
-		in_air = false
-		squash())
+	tw.tween_callback(squash)
 
 
 ## "happy" o "sad": inclina las cejas.

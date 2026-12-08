@@ -56,8 +56,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.center_score()
-	hud.restart_requested.connect(func(): get_tree().reload_current_scene())
-	hud.menu_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	hud.restart_requested.connect(GameData.reload_scene)
+	hud.menu_requested.connect(GameData.change_scene.bind("res://scenes/main_menu.tscn"))
 	_update_hud()
 	_refill_tray()
 	hud.set_message("Toca una pieza para girarla y arrástrala al tablero")
@@ -436,6 +436,8 @@ func _place(i: int, cell: Vector2i) -> void:
 			Mk.float_text(self, "¡Combo x%d!" % res.lines, Vector3(0, 1.5, -1.0), Color(0.5, 1, 0.6), 140)
 		elif res.streak >= 2:
 			Mk.float_text(self, "Racha x%d" % res.streak, Vector3(0, 1.5, -1.0), Color(0.6, 0.85, 1.0), 120)
+		GameData.record_blocks_move(res.lines, res.cascades)
+		_announce_achievements()
 	_update_hud()
 
 	if pieces[0] == null and pieces[1] == null and pieces[2] == null:
@@ -563,11 +565,20 @@ func _update_hud() -> void:
 	hud.set_info("Récord %d" % maxi(GameData.best_blocks, logic.score))
 
 
+## Muestra en el tablero los logros recién ganados.
+func _announce_achievements() -> void:
+	var k := 0
+	for t in GameData.pop_new_achievements():
+		Mk.float_text(self, "¡Logro: %s!" % t, Vector3(0, 1.8, -2.0 + k * 1.2), Color(1.0, 0.85, 0.25), 120)
+		k += 1
+
+
 func _end_game() -> void:
 	game_over = true
 	sfx_over.play()
 	hud.set_message("¡Sin espacio!")
 	var record: bool = GameData.submit_blocks(logic.score)
+	_announce_achievements()
 	await get_tree().create_timer(1.3).timeout
 	hud.set_message("")
 	hud.show_game_over("¡Sin espacio!", "%d puntos" % logic.score,

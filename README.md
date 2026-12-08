@@ -30,6 +30,15 @@ godot --headless -s res://tests/test_scenes.gd   # juega las dos escenas solo
 `test_logic.gd` comprueba que el nivel de Ritmo se pueda terminar aun
 decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 
+## Pruebas manuales recomendadas (en el teléfono)
+
+1. Abrir el juego: Lalito saluda, respira y parpadea.
+2. Tocar BLOQUES: la tarjeta se hunde, salen chispas, Lalito salta y se abre Bloques.
+3. Tocar RITMO: Lalito baila y se abre Ritmo (en horizontal).
+4. Jugar, volver al menú y revisar que el récord se actualizó.
+5. Abrir "Tus aventuras y logros" y revisar trofeos y estrellas.
+6. Configuración: apagar y encender el sonido; cerrar y volver a abrir la app para ver que se guardó.
+
 ## Exportar para Google Play
 
 1. Instalar JDK 17 y Android SDK (Android Studio sirve).
@@ -46,8 +55,10 @@ decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 
 | Archivo | Qué hace |
 | --- | --- |
-| `scripts/game_data.gd` | Autoload: récords, intentos, sonido, guardado |
-| `scripts/main_menu.gd` | Menú principal |
+| `scripts/game_data.gd` | Autoload: récords, estadísticas, logros, sonido, guardado, fundido entre escenas |
+| `scripts/achievements_data.gd` | Lista de logros y estrellas (lógica pura) |
+| `scenes/achievements.tscn` + `scripts/achievements.gd` | Pantalla "Mis logros" |
+| `scripts/main_menu.gd` | Menú principal: tarjetas con íconos 3D, Lalito animado, configuración |
 | `scripts/blocks_logic.gd` | Reglas de Bloques (sin gráficos) |
 | `scripts/blocks_mode.gd` | Escena 3D de Bloques, arrastre y efectos |
 | `scripts/neon.gd` | Estilo neón: bloques biselados, cuadrícula, resplandores |

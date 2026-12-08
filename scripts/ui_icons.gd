@@ -2,11 +2,12 @@ extends RefCounted
 ## Íconos dibujados por código para el menú (no dependen de emojis ni de fuentes,
 ## así se ven igual en Android, en la web y en la computadora).
 
-## Un ícono: kind = "cubes", "music", "play", "star", "trophy", "speaker".
+## Un ícono: kind = "cubes", "music", "play", "star", "trophy", "speaker", "gear".
 class Icon extends Control:
 	var kind := "star"
 	var color := Color.WHITE
 	var muted := false
+	var dim := false   # true = ícono gris (logro o estrella sin ganar)
 
 	func _init(k := "star", c := Color.WHITE, min_size := Vector2(48, 48)) -> void:
 		kind = k
@@ -40,16 +41,26 @@ class Icon extends Control:
 					var r := u * (0.48 if i % 2 == 0 else 0.2)
 					var a := -PI / 2 + i * PI / 5
 					pts.append(c2 + Vector2(cos(a), sin(a)) * r)
-				draw_colored_polygon(pts, Color(1.0, 0.82, 0.15))
-				draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.75, 0.45, 0.05), maxf(1.0, u * 0.04))
+				draw_colored_polygon(pts, Color(0.6, 0.62, 0.7) if dim else Color(1.0, 0.82, 0.15))
+				draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.4, 0.42, 0.5) if dim else Color(0.75, 0.45, 0.05), maxf(1.0, u * 0.04))
 			"trophy":
-				var gold := Color(1.0, 0.78, 0.15)
+				var gold := Color(0.62, 0.64, 0.72) if dim else Color(1.0, 0.78, 0.15)
 				var cx := o.x + u * 0.5
 				draw_colored_polygon(PackedVector2Array([Vector2(cx - u * 0.3, o.y + u * 0.08), Vector2(cx + u * 0.3, o.y + u * 0.08), Vector2(cx + u * 0.18, o.y + u * 0.5), Vector2(cx - u * 0.18, o.y + u * 0.5)]), gold)
 				draw_arc(Vector2(cx - u * 0.3, o.y + u * 0.25), u * 0.12, PI * 0.5, PI * 1.5, 12, gold, u * 0.06)
 				draw_arc(Vector2(cx + u * 0.3, o.y + u * 0.25), u * 0.12, -PI * 0.5, PI * 0.5, 12, gold, u * 0.06)
 				draw_rect(Rect2(cx - u * 0.06, o.y + u * 0.5, u * 0.12, u * 0.2), gold.darkened(0.15))
 				draw_rect(Rect2(cx - u * 0.24, o.y + u * 0.7, u * 0.48, u * 0.14), Color(0.55, 0.3, 0.12))
+			"gear":
+				var c3 := o + Vector2(u, u) * 0.5
+				var gpts := PackedVector2Array()
+				for i in 16:
+					var r3 := u * (0.44 if i % 2 == 0 else 0.33)
+					var a0 := i * TAU / 16.0
+					gpts.append(c3 + Vector2(cos(a0 - 0.12), sin(a0 - 0.12)) * r3)
+					gpts.append(c3 + Vector2(cos(a0 + 0.12), sin(a0 + 0.12)) * r3)
+				draw_colored_polygon(gpts, Color.WHITE)
+				draw_circle(c3, u * 0.14, Color(0.16, 0.46, 0.96))
 			"speaker":
 				var w := Color.WHITE
 				draw_colored_polygon(PackedVector2Array([o + Vector2(0.15, 0.38) * u, o + Vector2(0.32, 0.38) * u, o + Vector2(0.55, 0.18) * u, o + Vector2(0.55, 0.82) * u, o + Vector2(0.32, 0.62) * u, o + Vector2(0.15, 0.62) * u]), w)

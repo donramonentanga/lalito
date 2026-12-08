@@ -46,7 +46,7 @@ func _ready() -> void:
 	_build_audio()
 	hud = Hud.new()
 	add_child(hud)
-	hud.restart_requested.connect(func(): get_tree().reload_current_scene())
+	hud.restart_requested.connect(GameData.reload_scene)
 	hud.menu_requested.connect(_go_menu)
 	hud.set_message("Preparando la música…")
 	get_viewport().size_changed.connect(_fit_camera)
@@ -61,7 +61,7 @@ func _ready() -> void:
 
 func _go_menu() -> void:
 	GameData.set_orientation(false)
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	GameData.change_scene("res://scenes/main_menu.tscn")
 
 
 func _notification(what: int) -> void:
@@ -377,6 +377,7 @@ func _crash() -> void:
 	if pct > best_this_session:
 		best_this_session = pct
 	var record: bool = GameData.submit_rhythm(pct, false)
+	_announce_achievements()
 	if record:
 		Mk.float_text(self, "¡Récord %d %%!" % pct, tuanis.position + Vector3(0, 1.0, 1.0), Color(0.5, 1, 0.6), 120)
 	# Pedacitos que salen volando
@@ -395,6 +396,14 @@ func _crash() -> void:
 		_start_attempt()
 
 
+## Muestra sobre Lalito los logros recién ganados.
+func _announce_achievements() -> void:
+	var k := 0
+	for t in GameData.pop_new_achievements():
+		Mk.float_text(self, "¡Logro: %s!" % t, tuanis.position + Vector3(2.0, 2.2 + k * 0.8, 1.0), Color(1.0, 0.85, 0.25), 110)
+		k += 1
+
+
 func _win() -> void:
 	state = "won"
 	music.stop()
@@ -404,6 +413,7 @@ func _win() -> void:
 	hud.set_score("100 %")
 	hud.set_progress(100)
 	GameData.submit_rhythm(100, true)
+	_announce_achievements()
 	Mk.float_text(self, "¡Lo lograste, Lalito!", tuanis.position + Vector3(0, 1.4, 1), Color(1, 0.95, 0.4), 150)
 	await get_tree().create_timer(1.6).timeout
 	hud.show_game_over("¡Nivel completado!", "%d intentos" % attempt, "Total de intentos: %d" % GameData.rhythm_attempts)
