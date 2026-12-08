@@ -56,6 +56,7 @@ decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 | `scripts/rhythm_mode.gd` | Escena 3D de Ritmo, música y reinicios |
 | `scripts/jungle.gd` | Escenario natural de Ritmo: árboles, palmeras, río, cascadas, montañas, nubes |
 | `scripts/critters.gd` | Pájaros y mariposas animados |
+| `scripts/ui_icons.gd` | Íconos del menú dibujados por código (cubos, notas, estrella, trofeo, sonido) |
 | `scripts/abuelo.gd` | Personaje: Lalito, el abuelo campesino (menú y Ritmo) |
 | `scripts/hud.gd` | Marcador, pausa y pantalla final |
 | `scripts/mk.gd` | Ayudantes para mallas, escenarios e interfaz |
