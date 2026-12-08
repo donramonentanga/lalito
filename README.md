@@ -6,8 +6,8 @@ Dos modos independientes:
 - **Bloques**: rompecabezas de 8 columnas (de 8 a 16 filas, según el alto del celular) con fondo azul de neón y bloques de colores. Las piezas caen al fondo al soltarlas. Se arrastran
   piezas desde la bandeja (un toque las gira 90°) y se limpian filas y
   columnas completas.
-- **Ritmo**: Tuanis avanza solo al compás de la música por la selva. Tocar la
-  pantalla = saltar (mantener presionado = saltar seguido). Al chocar, se
+- **Ritmo**: Lalito avanza solo al compás de la música por la selva. Tocar la
+  pantalla = saltar (mantener presionado = saltar seguido). Se juega en vertical. Al chocar, se
   reinicia desde el inicio y suma un intento. El protagonista es Lalito, un abuelo campesino.
 
 Ing. Mauricio Araya · mauricioarro@gmail.com
@@ -38,6 +38,22 @@ decidiendo los saltos cada 0,1 s (no exige precisión de un solo cuadro).
 4. Jugar, volver al menú y revisar que el récord se actualizó.
 5. Abrir "Tus aventuras y logros" y revisar trofeos y estrellas.
 6. Configuración: apagar y encender el sonido; cerrar y volver a abrir la app para ver que se guardó.
+
+## Revisar Bloques y Ritmo
+
+Bloques:
+1. Al entrar aparece la pista "Toca para girar · Arrastra para colocar" arriba del tablero.
+2. Tocar una pieza: se agranda y su ranura se ilumina; un toque corto la gira.
+3. Arrastrarla: la sombra blanca muestra dónde cae; si no hay lugar, la pieza se pone roja.
+4. Los puntos suben contando y saltan; al pasar el récord aparece "¡Nuevo récord!".
+5. Pausa (botón II o botón Atrás): el juego se detiene; con una pieza en la mano, vuelve a la bandeja.
+
+Ritmo:
+1. Arriba se ven el porcentaje, la barra de avance y el número de intento.
+2. Una bandera dorada marca el punto del mejor avance.
+3. Al pasar 25 %, 50 % y 75 % aparece un aviso breve (sin sonido extra).
+4. Al chocar: sonido, vibración en el teléfono y un pequeño temblor; reinicia solo.
+5. Pausa: la música y el reinicio se detienen; al continuar, Lalito no salta solo.
 
 ## Exportar para Google Play
 

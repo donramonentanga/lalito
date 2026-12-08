@@ -36,27 +36,68 @@ var attempt := 0
 var elapsed := 0.0
 var state := "loading"     # loading, playing, crashed, won
 var best_this_session := 0
+var record_flag: Node3D
+var _milestone := 0        # último hito mostrado en este intento (25, 50, 75)
+var _cam_dist := 12.0
+var _cam_ahead := 4.5
+var _cam_y := 3.4
 
 
 func _ready() -> void:
-	GameData.set_orientation(true)
+	GameData.set_orientation(false)   # vertical, como el resto del juego
 	get_tree().paused = false
 	sim.setup(Level.build())
 	_build_scene()
 	_build_audio()
 	hud = Hud.new()
 	add_child(hud)
+	hud.setup("rhythm")
 	hud.restart_requested.connect(GameData.reload_scene)
 	hud.menu_requested.connect(_go_menu)
+	hud.pause_changed.connect(_on_pause)
 	hud.set_message("Preparando la música…")
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	music.stream = GameData.get_music()
-	hud.set_message("¡Vamos, Lalito!")
-	get_tree().create_timer(1.6).timeout.connect(_clear_message)
+	hud.set_message("")
+	hud.show_banner("¡Vamos, Lalito!", 1.0)
+	_place_record_flag()
 	_start_attempt()
+
+
+## Al continuar después de la pausa se olvida el dedo que estaba puesto,
+## para que Lalito no salte solo.
+func _on_pause(paused: bool) -> void:
+	if not paused:
+		holding = 0
+		jump_buffer = 0.0
+
+
+## Bandera en el punto del mejor avance (se mueve cuando hay récord nuevo).
+func _place_record_flag() -> void:
+	var best := GameData.best_rhythm
+	if best <= 0 or best >= 100:
+		if record_flag != null:
+			record_flag.visible = false
+		return
+	if record_flag == null:
+		record_flag = Node3D.new()
+		add_child(record_flag)
+		record_flag.add_child(Mk.cylinder(0.05, 0.05, 2.6, Color(1, 1, 1), Vector3(0, 1.3, -1.2)))
+		var cloth := Mk.box(Vector3(0.9, 0.55, 0.05), Color(1.0, 0.8, 0.15), Vector3(0.47, 2.3, -1.2))
+		record_flag.add_child(cloth)
+		var lbl := Label3D.new()
+		lbl.text = "Récord"
+		lbl.font_size = 90
+		lbl.outline_size = 22
+		lbl.modulate = Color(1.0, 0.85, 0.25)
+		lbl.position = Vector3(0, 3.0, -1.2)
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		record_flag.add_child(lbl)
+	record_flag.visible = true
+	record_flag.position = Vector3(Sim.START_X + best / 100.0 * (sim.length - Sim.START_X), 0, 0)
 
 
 func _go_menu() -> void:
@@ -289,9 +330,19 @@ func _fit_camera() -> void:
 	if size.x >= size.y:
 		camera.keep_aspect = Camera3D.KEEP_HEIGHT
 		camera.fov = 42.0
+		_cam_dist = 12.0
+		_cam_ahead = 4.5
+		_cam_y = 3.4
+		camera.rotation_degrees = Vector3(-8, 0, 0)
 	else:
+		# Vertical: cámara más lejos para ver suficiente camino por delante;
+		# Lalito queda a la izquierda y el camino en la mitad de la pantalla.
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
-		camera.fov = 62.0
+		camera.fov = 66.0
+		_cam_dist = 10.5
+		_cam_ahead = 3.6
+		_cam_y = 2.6
+		camera.rotation_degrees = Vector3(-4, 0, 0)
 
 
 # ------------------------------------------------------------------ Partida
@@ -310,6 +361,7 @@ func _start_attempt() -> void:
 	tuanis.set_mood("happy")
 	trail.emitting = true
 	state = "playing"
+	_milestone = 0
 	music.play(0.0)
 	hud.set_info("Intento %d" % attempt)
 	_sync_visuals(0.0)
@@ -356,6 +408,11 @@ func _process(delta: float) -> void:
 		var pct := int(sim.progress() * 100.0)
 		hud.set_score("%d %%" % pct)
 		hud.set_progress(pct)
+		# Hitos de avance: aviso visual breve (sin sonido, para no tapar la música)
+		var m := (pct / 25) * 25
+		if m > _milestone and m < 100:
+			_milestone = m
+			hud.show_banner("¡%d %%!" % m, 0.6)
 
 
 func _sync_visuals(delta: float) -> void:
@@ -363,7 +420,7 @@ func _sync_visuals(delta: float) -> void:
 	tuanis.in_air = not sim.grounded
 	tuanis.roll(Sim.SPEED * delta / BALL_R * 1.4, true)
 	trail.position = tuanis.position + Vector3(-0.55, 0.2, -0.3)
-	camera.position = Vector3(sim.x + 4.5, 3.4, 12.0)
+	camera.position = Vector3(sim.x + _cam_ahead, _cam_y, _cam_dist)
 
 
 
@@ -378,7 +435,11 @@ func _crash() -> void:
 		best_this_session = pct
 	var record: bool = GameData.submit_rhythm(pct, false)
 	_announce_achievements()
+	GameData.vibrate(60)
+	_shake()
 	if record:
+		_place_record_flag()
+		hud.show_banner("¡Nuevo récord: %d %%!" % pct, 1.0)
 		Mk.float_text(self, "¡Récord %d %%!" % pct, tuanis.position + Vector3(0, 1.0, 1.0), Color(0.5, 1, 0.6), 120)
 	# Pedacitos que salen volando
 	for k in 10:
@@ -391,9 +452,18 @@ func _crash() -> void:
 		tw.tween_property(bit, "rotation", Vector3(randf() * 6, randf() * 6, 0), 0.55)
 		tw.tween_property(bit, "scale", Vector3.ZERO, 0.55).set_delay(0.2)
 		tw.chain().tween_callback(bit.queue_free)
-	await get_tree().create_timer(0.9).timeout
+	await get_tree().create_timer(0.9, false).timeout
 	if state == "crashed":
 		_start_attempt()
+
+
+## Pequeño temblor de cámara al chocar.
+func _shake() -> void:
+	var base := camera.position
+	var tw := camera.create_tween()
+	for k in 5:
+		tw.tween_property(camera, "position", base + Vector3(randf_range(-0.25, 0.25), randf_range(-0.2, 0.2), 0) * (1.0 - k / 5.0), 0.04)
+	tw.tween_property(camera, "position", base, 0.05)
 
 
 ## Muestra sobre Lalito los logros recién ganados.
@@ -415,5 +485,5 @@ func _win() -> void:
 	GameData.submit_rhythm(100, true)
 	_announce_achievements()
 	Mk.float_text(self, "¡Lo lograste, Lalito!", tuanis.position + Vector3(0, 1.4, 1), Color(1, 0.95, 0.4), 150)
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6, false).timeout
 	hud.show_game_over("¡Nivel completado!", "%d intentos" % attempt, "Total de intentos: %d" % GameData.rhythm_attempts)

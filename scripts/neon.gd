@@ -39,6 +39,16 @@ static func block_material(hot := false) -> StandardMaterial3D:
 	return _mat_hot if hot else _mat_normal
 
 
+static var _mat_invalid: StandardMaterial3D
+
+
+## Bloques teñidos de rojo: la pieza no tiene lugar donde está el dedo.
+static func block_material_invalid() -> StandardMaterial3D:
+	if _mat_invalid == null:
+		_mat_invalid = _vc_material(Color(1.5, 0.45, 0.45, 1.0))
+	return _mat_invalid
+
+
 static func flash_material() -> StandardMaterial3D:
 	block_material()
 	return _mat_flash

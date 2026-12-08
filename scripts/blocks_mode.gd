@@ -12,7 +12,7 @@ const SIZE := 8
 const CELL := 1.0
 const BLOCK_SIZE := Vector3(0.9, 0.5, 0.9)
 const TRAY_X := [-2.95, 0.0, 2.95]
-const TRAY_SCALE := 0.6
+const TRAY_SCALE := 0.72               # escala máxima de las piezas en la bandeja
 const DRAG_Y := 1.0
 const DRAG_OFFSET := Vector3(0, 0, -2.2)   # la pieza va por encima del dedo
 const TAP_SLOP := 18.0                      # píxeles: menos que esto es un toque (girar)
@@ -38,6 +38,9 @@ var rows := 8                        # filas del tablero (según el alto de la p
 var tray_z := 6.5
 var neon_border: Array[MeshInstance3D] = []
 var _time := 0.0
+var slot_nodes: Array[MeshInstance3D] = []   # ranuras de la bandeja
+var _record_shown := false
+var _hint_on := false
 
 var sfx_pick: AudioStreamPlayer
 var sfx_rotate: AudioStreamPlayer
@@ -55,13 +58,32 @@ func _ready() -> void:
 	_build_audio()
 	hud = Hud.new()
 	add_child(hud)
-	hud.center_score()
+	hud.setup("blocks")
 	hud.restart_requested.connect(GameData.reload_scene)
 	hud.menu_requested.connect(GameData.change_scene.bind("res://scenes/main_menu.tscn"))
+	hud.pause_changed.connect(_on_pause)
 	_update_hud()
 	_refill_tray()
-	hud.set_message("Toca una pieza para girarla y arrástrala al tablero")
-	get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(hud): hud.set_message(""))
+	# Pista breve en la parte alta del tablero (al inicio está vacía)
+	_hint_on = true
+	hud.show_hint("Toca para girar · Arrastra para colocar", _header_px() + 24)
+	get_tree().create_timer(7.0, false).timeout.connect(_hide_hint)
+
+
+func _hide_hint() -> void:
+	if _hint_on and is_instance_valid(hud):
+		_hint_on = false
+		hud.hide_hint()
+
+
+## Al pausar con una pieza en la mano, vuelve a la bandeja (no se pierde nada).
+func _on_pause(paused: bool) -> void:
+	if paused and drag_idx != -1:
+		var i := drag_idx
+		drag_idx = -1
+		_return_to_tray(i)
+		ghost_cell = null
+		_update_ghost()
 
 
 func _notification(what: int) -> void:
@@ -114,16 +136,23 @@ func _build_scene() -> void:
 	add_child(halo2)
 
 	# Tablero oscuro con borde de neón
-	add_child(Mk.box(Vector3(8.7, 0.4, rows + 0.7), Color(0.02, 0.06, 0.26), Vector3(0, -0.2, 0)))
+	# Base más oscura y casillas un poco más claras: se distinguen mejor de las piezas
+	add_child(Mk.box(Vector3(8.7, 0.4, rows + 0.7), Color(0.01, 0.03, 0.16), Vector3(0, -0.2, 0)))
 	for r in rows:
 		for c in SIZE:
-			var shade := 1.0 if (r + c) % 2 == 0 else 0.88
-			var tile := Mk.box(Vector3(0.92, 0.04, 0.92), Color(0.06 * shade, 0.16 * shade, 0.5 * shade), _cell_pos(c, r, 0.02))
+			var shade := 1.0 if (r + c) % 2 == 0 else 0.9
+			var tile := Mk.box(Vector3(0.9, 0.04, 0.9), Color(0.08 * shade, 0.2 * shade, 0.55 * shade), _cell_pos(c, r, 0.02))
 			add_child(tile)
 	_add_neon_frame(Vector3(0, 0, 0), 8.9, rows + 0.9)
 	# Bandeja
-	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.02, 0.06, 0.26), Vector3(0, -0.35, tray_z)))
+	add_child(Mk.box(Vector3(8.7, 0.25, 2.8), Color(0.01, 0.03, 0.16), Vector3(0, -0.35, tray_z)))
 	_add_neon_frame(Vector3(0, -0.22, tray_z), 8.9, 3.0)
+	# Una ranura por pieza: se ve claro qué se puede tomar
+	for i in 3:
+		var slot := Neon.light_box(Vector3(2.75, 0.05, 2.45), SLOT_COLOR)
+		slot.position = Vector3(TRAY_X[i], -0.2, tray_z)
+		add_child(slot)
+		slot_nodes.append(slot)
 
 	# Fantasmas (vista previa de dónde cae la pieza)
 	for i in 9:
@@ -133,8 +162,19 @@ func _build_scene() -> void:
 		ghost_nodes.append(g)
 
 
-const HUD_PX := 24.0                    # solo un margen: el marcador va encima del tablero
 const VIEW_W := 9.25
+const SLOT_COLOR := Color(0.06, 0.16, 0.45)
+const SLOT_ON := Color(0.14, 0.34, 0.85)
+
+
+## Alto del encabezado (puntos, récord y pausa) más el margen seguro, en píxeles.
+func _header_px() -> float:
+	return Hud.BAR_H + GameData.safe_insets().x + 8.0
+
+
+## Margen de abajo (barra de gestos del teléfono).
+func _bottom_px() -> float:
+	return GameData.safe_insets().y + 14.0
 
 
 ## Elige cuántas filas tiene el tablero para que llene el alto de la pantalla
@@ -142,7 +182,7 @@ const VIEW_W := 9.25
 func _choose_rows() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var ppu := vp.x / VIEW_W                  # píxeles por unidad
-	var avail := (vp.y - HUD_PX) / ppu - 3.0 - 0.3 - 0.9 - 0.4
+	var avail := (vp.y - _header_px() - _bottom_px()) / ppu - 3.0 - 0.3 - 0.9 - 0.4
 	rows = clampi(int(floor(avail)), 8, 16)
 	logic.set_rows(rows)
 	tray_z = (rows + 0.9) * 0.5 + 0.3 + 1.5
@@ -151,18 +191,18 @@ func _choose_rows() -> void:
 ## Ajusta la cámara: tablero y bandeja a todo lo ancho, debajo del marcador.
 func _fit_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var hud_px := HUD_PX                    # alto del marcador (en píxeles del lienzo)
+	var hud_px := _header_px()              # el tablero empieza debajo del encabezado
 	var z_top := -(rows + 0.9) * 0.5 - 0.05 # borde de arriba del tablero
 	var z_bottom := tray_z + 1.6            # borde de abajo de la bandeja
 	var content_h := z_bottom - z_top
 	var size := VIEW_W                      # ancho visible: el tablero llena la pantalla
-	var avail_px := maxf(vp.y - hud_px, 100.0)
+	var avail_px := maxf(vp.y - hud_px - _bottom_px(), 100.0)
 	if content_h * vp.x / avail_px > size:
 		size = content_h * vp.x / avail_px  # pantalla baja: se achica para que quepa
 	camera.size = size
 	var wpp := size / vp.x                  # unidades del mundo por píxel
 	var visible_h := vp.y * wpp
-	var extra := maxf(0.0, visible_h - hud_px * wpp - content_h)
+	var extra := maxf(0.0, visible_h - (hud_px + _bottom_px()) * wpp - content_h)
 	var screen_top := z_top - hud_px * wpp - extra * 0.5
 	camera.position = Vector3(0, 30.0, screen_top + visible_h * 0.5)
 
@@ -208,6 +248,15 @@ func _make_block(color: Color) -> Node3D:
 	return n
 
 
+## Pone el mismo material a todos los bloques de un nodo.
+func _set_material(node: Node, mat: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			child.material_override = mat
+		else:
+			_set_material(child, mat)
+
+
 ## Enciende (brillo fuerte) o apaga todos los bloques de un nodo.
 func _set_hot(node: Node, hot: bool) -> void:
 	for child in node.get_children():
@@ -236,7 +285,7 @@ func _refill_tray() -> void:
 		piece_colors[i] = rng.randi_range(0, COLORS.size() - 1)
 		var node := _make_piece_node(pieces[i], COLORS[piece_colors[i]])
 		add_child(node)
-		node.scale = Vector3.ONE * TRAY_SCALE
+		node.scale = Vector3.ONE * _tray_scale(pieces[i])
 		node.position = Vector3(TRAY_X[i] + 12.0, 0.2, tray_z)
 		var tw := node.create_tween()
 		tw.tween_property(node, "position:x", TRAY_X[i], 0.35).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -251,17 +300,45 @@ func _rotate_piece(i: int) -> void:
 	(piece_nodes[i] as Node3D).queue_free()
 	var node := _make_piece_node(pieces[i], COLORS[piece_colors[i]])
 	add_child(node)
-	node.scale = Vector3.ONE * TRAY_SCALE
+	node.scale = Vector3.ONE * _tray_scale(pieces[i])
 	node.position = _tray_pos(i)
 	node.rotation.y = PI * 0.5
 	var tw := node.create_tween()
 	tw.tween_property(node, "rotation:y", 0.0, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	piece_nodes[i] = node
 	sfx_rotate.play()
+	_slot_light(i, false)
+	GameData.vibrate(10)
 
 
 func _tray_pos(i: int) -> Vector3:
 	return Vector3(TRAY_X[i], 0.2, tray_z)
+
+
+## Escala para que cualquier pieza (hasta 5 de largo) quepa en su ranura.
+func _tray_scale(shape: Array) -> float:
+	var sz := Logic.shape_size(shape)
+	return minf(TRAY_SCALE, 2.3 / float(maxi(sz.x, sz.y)))
+
+
+## Enciende o apaga la ranura de la bandeja.
+func _slot_light(i: int, on: bool) -> void:
+	if i < 0 or i >= slot_nodes.size():
+		return
+	(slot_nodes[i].material_override as StandardMaterial3D).albedo_color = SLOT_ON if on else SLOT_COLOR
+
+
+## Devuelve una pieza a su ranura con una pequeña animación.
+func _return_to_tray(i: int) -> void:
+	var node: Node3D = piece_nodes[i]
+	if node == null:
+		return
+	_set_hot(node, false)
+	_slot_light(i, false)
+	var tw := node.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(node, "position", _tray_pos(i), 0.18)
+	tw.tween_property(node, "scale", Vector3.ONE * _tray_scale(pieces[i]), 0.18)
 
 
 # ------------------------------------------------------------------ Entrada
@@ -303,6 +380,12 @@ func _try_pick(pos: Vector2) -> void:
 	drag_idx = best
 	press_pos = pos
 	moved = false
+	# Respuesta inmediata al tocar: la pieza se levanta y su ranura se ilumina
+	sfx_pick.play()
+	_slot_light(best, true)
+	var node: Node3D = piece_nodes[best]
+	var tw := node.create_tween()
+	tw.tween_property(node, "scale", Vector3.ONE * _tray_scale(pieces[best]) * 1.15, 0.06)
 
 
 ## Si el dedo se mueve más de unos píxeles, el toque se vuelve arrastre.
@@ -312,7 +395,6 @@ func _move_drag(pos: Vector2) -> void:
 		if (pos - press_pos).length() < TAP_SLOP:
 			return
 		moved = true
-		sfx_pick.play()
 		_set_hot(node, true)
 		var tw := node.create_tween()
 		tw.tween_property(node, "scale", Vector3.ONE, 0.08)
@@ -328,8 +410,14 @@ func _move_drag(pos: Vector2) -> void:
 	drag_row = row
 	if land >= 0:
 		ghost_cell = Vector2i(col, land)
+		_set_hot(node, true)
 	else:
 		ghost_cell = null
+		# Sobre el tablero pero sin lugar: la pieza se tiñe de rojo
+		if p.z < (rows + 0.9) * 0.5:
+			_set_material(node, Neon.block_material_invalid())
+		else:
+			_set_hot(node, true)
 	_update_ghost()
 
 
@@ -375,11 +463,9 @@ func _drop() -> void:
 		return
 	var node: Node3D = piece_nodes[i]
 	_set_hot(node, false)
+	_slot_light(i, false)
 	if ghost_cell == null:
-		var tw := node.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(node, "position", _tray_pos(i), 0.18)
-		tw.tween_property(node, "scale", Vector3.ONE * TRAY_SCALE, 0.18)
+		_return_to_tray(i)
 		_update_ghost()
 		return
 	var cell: Vector2i = ghost_cell
@@ -413,6 +499,8 @@ func _place(i: int, cell: Vector2i) -> void:
 		_light_trail(target, color)
 		block_nodes[(cell.y + p.y) * SIZE + (cell.x + p.x)] = b
 	sfx_place.play()
+	GameData.vibrate(20)
+	_hide_hint()
 
 	var res: Dictionary = logic.place(shape, cell.x, cell.y, piece_colors[i])
 	var center := _cell_pos(cell.x, cell.y, 1.0)
@@ -424,11 +512,12 @@ func _place(i: int, cell: Vector2i) -> void:
 			_line_beams(step.rows, step.cols, t)
 			_fall_blocks(step.moves, t + 0.32)
 			if t > 0.0:
-				get_tree().create_timer(t).timeout.connect(sfx_clear.play)
+				get_tree().create_timer(t, false).timeout.connect(sfx_clear.play)
 			t += 0.6
 		if res.lines >= 2:
 			_shake(0.25 + 0.1 * res.lines)
 		sfx_clear.play()
+		GameData.vibrate(45)
 		if res.cascades >= 2:
 			Mk.float_text(self, "¡Cascada x%d!" % res.cascades, Vector3(0, 1.5, 1.0), Color(1.0, 0.7, 0.3), 140)
 		Mk.float_text(self, "+%d" % res.points, center, Color(1, 0.95, 0.4))
@@ -521,7 +610,7 @@ func _light_trail(pos: Vector3, color: Color) -> void:
 ## Haz de luz que barre las filas y columnas que se limpian.
 func _line_beams(row_list: Array, cols: Array, start := 0.0) -> void:
 	if start > 0.0:
-		get_tree().create_timer(start).timeout.connect(_line_beams.bind(row_list, cols, 0.0))
+		get_tree().create_timer(start, false).timeout.connect(_line_beams.bind(row_list, cols, 0.0))
 		return
 	for r in row_list:
 		_beam(Vector3(0, 0.55, (r - (rows - 1) * 0.5) * CELL), Vector3(8.6, 0.12, 0.95))
@@ -561,8 +650,11 @@ func _process(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	hud.set_score("%d" % logic.score)
+	hud.set_score_value(logic.score)
 	hud.set_info("Récord %d" % maxi(GameData.best_blocks, logic.score))
+	if not _record_shown and GameData.best_blocks > 0 and logic.score > GameData.best_blocks:
+		_record_shown = true
+		hud.record_beaten()
 
 
 ## Muestra en el tablero los logros recién ganados.
@@ -579,7 +671,7 @@ func _end_game() -> void:
 	hud.set_message("¡Sin espacio!")
 	var record: bool = GameData.submit_blocks(logic.score)
 	_announce_achievements()
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, false).timeout
 	hud.set_message("")
 	hud.show_game_over("¡Sin espacio!", "%d puntos" % logic.score,
 		"¡Nuevo récord!" if record else "Récord: %d" % GameData.best_blocks)

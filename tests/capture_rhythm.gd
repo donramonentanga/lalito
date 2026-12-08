@@ -14,5 +14,5 @@ func _run() -> void:
 	r._sync_visuals(0.0)
 	for i in 20:
 		await process_frame
-	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/ritmo_azul.png")
+	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/ritmo_v.png")
 	quit()

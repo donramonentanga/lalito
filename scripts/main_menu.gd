@@ -42,7 +42,7 @@ func _ready() -> void:
 	_bold = FontVariation.new()
 	_bold.base_font = ThemeDB.fallback_font
 	_bold.variation_embolden = 1.1
-	var inset := _safe_insets()
+	var inset := GameData.safe_insets()
 
 	# Fondo: paisaje de selva en 3D con Lalito saludando
 	var bgc := SubViewportContainer.new()
@@ -150,21 +150,6 @@ func _ready() -> void:
 	add_child(_toast)
 
 	_build_settings()
-
-
-## Márgenes seguros (barra de estado y barra de gestos) en píxeles del lienzo.
-## x = arriba, y = abajo. Solo en teléfonos; en la web y la computadora es 0.
-func _safe_insets() -> Vector2:
-	if not OS.get_name() in ["Android", "iOS"]:
-		return Vector2.ZERO
-	var win := DisplayServer.window_get_size()
-	var safe := DisplayServer.get_display_safe_area()
-	if win.y <= 0 or safe.size.y <= 0:
-		return Vector2.ZERO
-	var k := get_viewport().get_visible_rect().size.y / float(win.y)
-	var top := safe.position.y * k
-	var bottom := maxf(0.0, (win.y - safe.end.y) * k)
-	return Vector2(top, bottom)
 
 
 func _round_button(icon: String, color: Color, left: bool, top_inset: float) -> Button:

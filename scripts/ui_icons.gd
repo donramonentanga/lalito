@@ -2,7 +2,7 @@ extends RefCounted
 ## Íconos dibujados por código para el menú (no dependen de emojis ni de fuentes,
 ## así se ven igual en Android, en la web y en la computadora).
 
-## Un ícono: kind = "cubes", "music", "play", "star", "trophy", "speaker", "gear".
+## Un ícono: kind = "cubes", "music", "play", "star", "trophy", "speaker", "gear", "pause".
 class Icon extends Control:
 	var kind := "star"
 	var color := Color.WHITE
@@ -61,6 +61,9 @@ class Icon extends Control:
 					gpts.append(c3 + Vector2(cos(a0 + 0.12), sin(a0 + 0.12)) * r3)
 				draw_colored_polygon(gpts, Color.WHITE)
 				draw_circle(c3, u * 0.14, Color(0.16, 0.46, 0.96))
+			"pause":
+				draw_rect(Rect2(o + Vector2(0.2, 0.15) * u, Vector2(0.2, 0.7) * u), Color.WHITE)
+				draw_rect(Rect2(o + Vector2(0.6, 0.15) * u, Vector2(0.2, 0.7) * u), Color.WHITE)
 			"speaker":
 				var w := Color.WHITE
 				draw_colored_polygon(PackedVector2Array([o + Vector2(0.15, 0.38) * u, o + Vector2(0.32, 0.38) * u, o + Vector2(0.55, 0.18) * u, o + Vector2(0.55, 0.82) * u, o + Vector2(0.32, 0.62) * u, o + Vector2(0.15, 0.62) * u]), w)

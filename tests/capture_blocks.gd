@@ -33,5 +33,5 @@ func _run() -> void:
 			break
 	for k in 10:
 		await process_frame
-	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/b_720x1280.png")
+	root.get_viewport().get_texture().get_image().save_png("/home/claude/shots/b_720x1150.png")
 	quit()

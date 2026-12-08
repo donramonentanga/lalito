@@ -141,6 +141,27 @@ func pop_new_achievements() -> Array:
 	return out
 
 
+# ------------------------------------------------------------------ Pantalla
+
+## Márgenes seguros (barra de estado arriba, barra de gestos abajo) en píxeles
+## del lienzo: x = arriba, y = abajo. Solo en teléfonos; en web y PC es 0.
+func safe_insets() -> Vector2:
+	if not OS.get_name() in ["Android", "iOS"]:
+		return Vector2.ZERO
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win.y <= 0 or safe.size.y <= 0:
+		return Vector2.ZERO
+	var k := get_viewport().get_visible_rect().size.y / float(win.y)
+	return Vector2(safe.position.y * k, maxf(0.0, (win.y - safe.end.y) * k))
+
+
+## Vibración corta en el teléfono (no hace nada en web ni PC).
+func vibrate(ms := 25) -> void:
+	if OS.get_name() in ["Android", "iOS"]:
+		Input.vibrate_handheld(ms)
+
+
 # ------------------------------------------------------------------ Sonido
 
 ## Gira la pantalla solo en teléfonos (en la web y en la computadora no se puede).
