@@ -392,7 +392,7 @@ func _build_settings() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_settings.add_child(cc)
 	var panel := PanelContainer.new()
-	var sb := _box(Color(0.06, 0.2, 0.5, 0.97), 36, 5, Color(1, 0.85, 0.3))
+	var sb := _box(Color(1, 1, 1, 0.98), 36, 5, Color("#164A80"))
 	sb.set_content_margin_all(36)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.custom_minimum_size = Vector2(560, 0)
@@ -419,7 +419,7 @@ func _build_settings() -> void:
 	_reset_btn.text = "Borrar récords y logros"
 	_reset_btn.pressed.connect(_on_reset)
 	box.add_child(_reset_btn)
-	box.add_child(_text("Lalito · versión %s\nFunciona sin internet.\nContacto: mauricioarro@gmail.com" % VERSION, 24, Color(1, 1, 1, 0.9), Color(0, 0, 0, 0.5), 4))
+	box.add_child(_text("Lalito · versión %s\nFunciona sin internet.\nContacto: mauricioarro@gmail.com" % VERSION, 24, Color("#1E3A5F"), Color(0, 0, 0, 0), 0))
 	var close := Button.new()
 	close.text = "Cerrar"
 	close.custom_minimum_size = Vector2(0, 96)
