@@ -10,6 +10,9 @@ Dos modos independientes:
   pantalla = saltar (mantener presionado = saltar seguido). Se juega en vertical. Al chocar, se
   reinicia desde el inicio y suma un intento. El protagonista es Lalito, un abuelo campesino.
 
+Versión web para pruebas: https://donramonentanga.github.io/lalito-web/
+(repositorio `lalito-web`; este repositorio se llama `lalito`).
+
 Ing. Mauricio Araya · mauricioarro@gmail.com
 
 ## Abrir y probar en la computadora
