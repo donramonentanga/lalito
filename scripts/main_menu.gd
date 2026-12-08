@@ -40,7 +40,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
 
-	col.add_child(Mk.label("Tuanis Ball 3D", 84, Color(1.0, 0.82, 0.2), 16))
+	col.add_child(Mk.label("", 84, Color(1.0, 0.82, 0.2), 16))
 
 	# Espacio libre: ahí se ve Lalito, que está en el paisaje del fondo
 	var gap := Control.new()
@@ -74,7 +74,7 @@ func _ready() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(spacer)
-	col.add_child(Mk.label("Ing. Mauricio Araya", 28, Color(1, 1, 1, 0.95), 6))
+	col.add_child(Mk.label(" ", 28, Color(1, 1, 1, 0.95), 6))
 	col.add_child(Mk.label("mauricioarro@gmail.com", 24, Color(1, 1, 1, 0.8), 6))
 
 
